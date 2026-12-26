@@ -1,0 +1,45 @@
+// Uses the one-phone Foldr in a phone-size browser. Needs Playwright: node test/one-phone.cjs [folder for pictures]
+const { chromium, devices } = require('playwright'), A = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), { execFileSync } = require('child_process');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foldr-')), out = process.argv[2], build = () => execFileSync('node', ['phone/build.js', dir]);
+const TYPE = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', woff2: 'font/woff2', webmanifest: 'application/manifest+json' };
+const Q = '.item label:nth-of-type(3) input', P = '.item label:nth-of-type(4) input';
+(async () => {
+  build(); let down = false;
+  const srv = http.createServer((q, r) => { const f = path.join(dir, q.url == '/' ? 'index.html' : path.basename(q.url.split('?')[0])); if (down) return q.socket.destroy(); if (!fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'Content-Type': TYPE[path.extname(f).slice(1)] }).end(fs.readFileSync(f)); });
+  await new Promise(r => srv.listen(0, r)); const U = `http://localhost:${srv.address().port}/`, b = await chromium.launch(), errs = [];
+  const phone = async (o = {}) => { const c = await b.newContext({ ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, ...o }), p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() == 'error' && errs.push(m.text())); await p.addInitScript(() => { navigator.canShare = undefined; }); await p.goto(U); return [p, c]; };
+  const pic = (p, n) => out && p.screenshot({ path: `${out}/${n}.png` });
+  const has = (p, s, t) => p.waitForFunction(([s, t]) => document.querySelector(s)?.innerText.includes(t), [s, t]);
+  const order = async (p, who, q, price) => { await p.click('#bGo'); await p.fill('#bWho', who); await p.fill(Q, q); await p.fill(P, price); await p.click('#bSave'); await has(p, '#bill', who); };
+  const backup = async p => { const [d] = await Promise.all([p.waitForEvent('download'), p.click('#safeSave')]); A(/^foldr-backup-\d{4}-\d\d-\d\d\.txt$/.test(d.suggestedFilename())); return d.path(); };
+  try {
+    const [p, c] = await phone(); await p.waitForSelector('#bGo:visible'); A(await p.isHidden('#login')); A(await p.isHidden('#out'));
+    await order(p, 'Meena', '3', '20'); await order(p, 'Arjun', '2', '40');
+    A(!decodeURIComponent(await p.getAttribute('#bill a[href*="wa.me"]', 'href')).includes('See your bill'), 'no dead web link in the message');
+    await p.click('[data-s=ready]'); await p.click('[data-s=collected][data-p=Cash]'); await has(p, '#bFigs', '₹80.00');
+    // closed, no internet, opened again: everything is there and still saves
+    await p.waitForFunction(() => navigator.serviceWorker.controller); await p.close(); down = true;
+    let q = await c.newPage(); q.setDefaultTimeout(6000); q.on('pageerror', e => errs.push(e.message)); await q.addInitScript(() => { navigator.canShare = undefined; });
+    await q.goto(U); await has(q, '#bFigs', '₹80.00'); await has(q, '#msg', 'Save a backup'); await pic(q, '1-orders'); await q.click('#msg button');
+    await order(q, 'Offline', '1', '50'); await q.evaluate(() => document.fonts.ready); down = false;
+    // a full phone says so, and keeps what was typed
+    await q.evaluate(() => { const f = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function () { IDBObjectStore.prototype.put = f; throw new DOMException('full', 'QuotaExceededError'); }; });
+    await q.click('#bGo'); await q.fill('#bWho', 'Full'); await q.fill(Q, '1'); await q.fill(P, '10'); await q.click('#bSave'); await has(q, '#msg', 'Not saved'); A.equal(await q.inputValue('#bWho'), 'Full'); await q.click('#bSave'); await has(q, '#bill', 'Full');
+    // backup, then a new phone brings it back; undo works; a wrong file changes nothing
+    const file = await backup(q); await has(q, '#safeWhen', 'today'); await q.locator('#safe').scrollIntoViewIfNeeded(); await pic(q, '2-backup');
+    const [n] = await phone(); await n.waitForSelector('#bGo:visible'); await order(n, 'New phone', '1', '5');
+    await n.setInputFiles('#safeFile', { name: 'x.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await has(n, '#safeSaid', 'not a Foldr backup');
+    await n.setInputFiles('#safeFile', file); await has(n, '#safeText', '4 orders'); await n.locator('#safeYes').scrollIntoViewIfNeeded(); await pic(n, '3-bring-back');
+    await Promise.all([n.waitForEvent('load'), n.click('#safeYes')]); await has(n, '#bList', 'Full'); await has(n, '#bFigs', '₹80.00');
+    await Promise.all([n.waitForEvent('load'), n.click('#safeUndo')]); await has(n, '#bList', 'New phone'); A(!(await n.innerText('#bList')).includes('Meena'));
+    await Promise.all([n.waitForEvent('load'), n.click('#safeUndo')]); await has(n, '#bList', 'Meena');
+    // a new version arrives by itself, and records stay
+    await n.waitForFunction(() => navigator.serviceWorker.controller); fs.appendFileSync('public/style.css', '\n/*x*/'); try { build(); } finally { fs.writeFileSync('public/style.css', fs.readFileSync('public/style.css', 'utf8').replace('\n/*x*/', '')); }
+    await Promise.all([n.waitForEvent('load'), n.evaluate(() => navigator.serviceWorker.getRegistration().then(r => { r.update(); }))]); await has(n, '#bList', 'Meena'); A.equal(await n.evaluate(async () => (await caches.keys()).length), 1);
+    // an iPhone must add it to the home screen first
+    const [i] = await phone({ userAgent: devices['iPhone 14'].userAgent }); await has(i, '#wait', 'Add to Home Screen'); A(await i.isHidden('#bGo')); await pic(i, '4-iphone-first');
+    for (const w of [320, 390, 1280]) { await n.setViewportSize({ width: w, height: 800 }); A(await n.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits ' + w); }
+    A.deepEqual(await n.$$eval('#safe button', a => a.filter(x => x.offsetParent && x.getBoundingClientRect().height < 44).map(x => x.id)), []);
+    A.deepEqual(errs.filter(e => !/QuotaExceeded|full/.test(e)), []); console.log('ok');
+  } catch (e) { console.error(errs); throw e; } finally { await b.close(); srv.close(); fs.rmSync(dir, { recursive: true }); }
+})().catch(e => { console.error(e); process.exit(1); });

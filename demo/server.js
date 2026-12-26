@@ -1,10 +1,10 @@
 // The demo runs the real screens with made-up orders kept in this browser, in place of the server.
 {
-  const KEY = 'foldr-demo-2', t = todayIn('Asia/Kolkata'), it = (s, q, p, u) => ({ s, q, p, ...(u && { u }) });
+  const KEY = 'foldr-demo-3', t = todayIn('Asia/Kolkata'), it = (s, q, p, u) => ({ s, q, p, ...(u && { u }) });
   const sample = () => {
-    const s = { from: '2000-01-01', version: 'demo', tz: 'Asia/Kolkata', daily: true, bills: [], spend: [], days: {}, prices: {} }, first = addM(t, -1), who = ['Meena', 'Arjun', 'Fatima', 'Joseph', 'Lakshmi', 'Karthik', 'Divya'];
+    const s = empty(), first = addM(t, -1), who = ['Meena', 'Arjun', 'Fatima', 'Joseph', 'Lakshmi', 'Karthik', 'Divya'];
     const sp = (date, cat, amt, from, note = '', w = '') => date <= t && s.spend.push({ id: crypto.randomUUID(), date, cat, amt, from, note, who: w });
-    const bill = x => s.bills.push({ no: s.bills.length + 1, token: 'demo', tel: '', void: false, atPickup: false, ...x });
+    const bill = x => s.bills.push({ no: s.bills.length + 1, tel: '', void: false, atPickup: false, ...x });
     for (const m of [first, addM(t, 0)]) { sp(m, 'Rent', 600000, 'bank', 'Shop rent'); sp(add(m, 4), 'Salary', 800000, 'bank', '', 'Asha'); sp(add(m, 4), 'Salary', 700000, 'bank', '', 'Ravi'); sp(add(m, 9), 'Electricity and water', 142000, 'bank'); }
     let n = 0;
     for (let d = first; d <= t; d = add(d, 1), n++) {
@@ -26,27 +26,9 @@
   let S; try { S = JSON.parse(localStorage.getItem(KEY)); } catch { /* storage may be blocked */ } S ??= sample();
   const answer = (j, status = 200) => new Response(JSON.stringify(j), { status, headers: { 'Content-Type': 'application/json' } });
   window.fetch = async (url, o) => {
-    const [, what, id, act] = url.replace(/^\/api/, '').split('?')[0].split('/'), b = o.body && JSON.parse(o.body), x = S.bills.find(x => x.no == id);
-    if (what == 'auth') { S = sample(); }
-    if (what == 'orders' && !id) {
-      const { ok, err, value: v } = checkOrder(b, t); if (!ok) return answer({ error: 'Not saved.', err }, 400);
-      if (!S.bills.some(y => y.key == b.key)) S.bills.push({ key: b.key, token: 'demo', no: S.bills.length + 1, date: t, due: v.due, who: v.who, tel: v.tel, items: v.items, st: 'received', void: false, atPickup: false, ...(v.pay && { pay: v.pay, paidOn: t }) });
-      for (const i of v.items) S.prices[i.s] = i.p;
-    }
-    if (act == 'void') Object.assign(x, { void: b.void, voidOn: b.void ? t : undefined });
-    if (act == 'told') x.told = t;
-    if (act == 'step') {
-      if (b.to == 'back') { if (x.st == 'collected' && x.atPickup) Object.assign(x, { pay: undefined, paidOn: undefined, atPickup: false }); Object.assign(x, { done: undefined, told: undefined, st: x.st == 'collected' ? 'ready' : 'received' }); }
-      else { x.st = b.to; if (b.to == 'collected') { x.done = t; if (b.pay) Object.assign(x, { pay: b.pay, paidOn: t, atPickup: true }); } }
-    }
-    if (what == 'spend' && !act) {
-      const { ok, err, value } = checkSpend(b, t); if (!ok) return answer({ error: 'Not saved.', err }, 400);
-      S.spend = S.spend.filter(y => y.id != id).concat({ id, ...value });
-    }
-    if (act == 'deleted') { S.gone ??= {}; if (b.deleted) { S.gone[id] = S.spend.find(y => y.id == id); S.spend = S.spend.filter(y => y.id != id); } else S.spend.push(S.gone[id]); }
-    if (what == 'days') { const d = S.days[id] ??= {}; for (const k in b) d[k] = parse(b[k]); }
-    if (what == 'daily') S.daily = b.on;
+    if (url.startsWith('/api/auth')) S = sample();
+    const res = o.method == 'GET' || url.startsWith('/api/auth') ? [200, S] : change(S, url, JSON.parse(o.body), t);
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* the demo still works until it is closed */ }
-    return answer(S);
+    return answer(res[1], res[0]);
   };
 }

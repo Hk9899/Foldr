@@ -175,7 +175,8 @@ function sumUp() {
   const c = checkOrder({ items: typed() }, today()), t = sum(c.value.items.filter((x, i) => !c.err.items[i].q && !c.err.items[i].p), amount);
   $('bSave').textContent = 'Save order' + (t ? ', ' + money(t) : '');
 }
-const link = b => location.origin + '/b/' + b.token;
+// the one-phone Foldr has no website for bills, so the bill goes as text
+const link = b => S.local ? '' : location.origin + '/b/' + b.token;
 function drawBills() {
   if (tab == 'collected' && cur < S.from) return older(cur);
   const t = today(), live = S.bills.filter(b => !b.void), of = st => live.filter(b => b.st == st).sort((a, b) => a.due.localeCompare(b.due) || a.no - b.no), wait = of('received'), ready = of('ready');
@@ -189,7 +190,7 @@ function drawBills() {
     const step = b.void ? 'Cancelled, not counted in sales' : b.st == 'received' ? 'Not ready yet. Promised for ' + nice(b.due) : b.st == 'ready' ? 'Ready to collect' : 'Collected on ' + nice(b.done);
     const go = b.void ? '' : b.st == 'received' ? '<button class="main" data-s="ready">Clothes are ready</button>'
       : b.st == 'ready' ? `<a class="main" data-m href="${esc(wa(b, readyText(b)))}" target="_blank" rel="noopener">${b.told ? 'Send ready message again' : 'Tell customer: clothes are ready'}</a>` + (b.told ? `<p>Message opened on ${nice(b.told)}.</p>` : '') + (b.pay ? '<button class="pay" data-s="collected">Collected</button>' : `<button class="pay" data-s="collected" data-p="Cash">${ic('cash')}Collected, paid cash</button><button class="pay" data-s="collected" data-p="UPI">${ic('upi')}Collected, paid UPI</button>`) : '';
-    const share = b.void ? '' : `<a href="${esc(wa(b, billText(b, link(b))))}" target="_blank" rel="noopener">Send bill on WhatsApp</a><button data-c>Copy bill link</button>`;
+    const share = b.void ? '' : `<a href="${esc(wa(b, billText(b, link(b))))}" target="_blank" rel="noopener">Send bill on WhatsApp</a><button data-c>${S.local ? 'Copy bill' : 'Copy bill link'}</button>`;
     $('bill').innerHTML = `<div class="tag"><h2>Foldr</h2><p>Order no. ${b.no}<br>Received ${nice(b.date)}<br><b>${esc(b.who)}</b>${b.tel ? '<br>' + esc(b.tel) : ''}</p>${b.void ? '' : `<ol class="steps">${['Received', 'Ready', 'Collected'].map((x, i) => `<li class="${i <= ['received', 'ready', 'collected'].indexOf(b.st) ? 'on' : ''}">${x}</li>`).join('')}</ol>`}${billTable(b)}<p style="margin:10px 0 0"><b>${step}</b><br>${b.pay ? 'Paid by ' + b.pay : 'Not paid yet'}</p></div><div class="row act">${go}${share}${b.void || b.st == 'received' ? '' : '<button data-s="back">Go back one step</button>'}<button data-v>${b.void ? 'Restore order' : 'Cancel order'}</button><button class="shutBill" data-z>Close</button></div>`;
     $('bill').dataset.no = b.no;
   }
@@ -288,7 +289,7 @@ on('bills', async e => {
     const y = S.bills.find(y => y.no == x.no); tab = y.st; if (y.done) cur = y.done; shown = y.no;
     drawBills(); $('bill').querySelector('button,a').focus();
   }
-  if ('c' in t) navigator.clipboard.writeText(link(x)).then(() => b.textContent = 'Copied', () => b.textContent = 'Copy was blocked');
+  if ('c' in t) navigator.clipboard.writeText(link(x) || billText(x)).then(() => b.textContent = 'Copied', () => b.textContent = 'Copy was blocked');
 });
 addEventListener('hashchange', () => { if (S) { draw(); scrollTo(0, 0); } });
 // other phones' orders, and new versions, show up when this phone is opened again, and every minute while open
@@ -305,3 +306,4 @@ on('putB', async () => { await ask.prompt(); $('putB').hidden = true; });
 addEventListener('appinstalled', () => $('put').hidden = true);
 
 start();
+export { newVersion, say };

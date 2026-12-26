@@ -104,7 +104,7 @@ export function report(S, a, b) {
 }
 export const signed = c => c == null ? 'Not counted' : (c > 0 ? '+' : '') + money(c);
 
-export const billText = (b, link) => `Foldr bill no. ${b.no}\n${fmt(b.paidOn || b.date, { day: 'numeric', month: 'long', year: 'numeric' })}\nCustomer: ${b.who}\n\n${b.items.map(x => `${x.s}: ${qty(x)} x ${money(x.p)} = ${money(amount(x))}`).join('\n')}\n\nTotal: ${money(total(b))}\n${b.pay ? 'Paid by ' + b.pay : 'To pay when collecting'}\nSee your bill: ${link}\nThank you!`;
+export const billText = (b, link) => `Foldr bill no. ${b.no}\n${fmt(b.paidOn || b.date, { day: 'numeric', month: 'long', year: 'numeric' })}\nCustomer: ${b.who}\n\n${b.items.map(x => `${x.s}: ${qty(x)} x ${money(x.p)} = ${money(amount(x))}`).join('\n')}\n\nTotal: ${money(total(b))}\n${b.pay ? 'Paid by ' + b.pay : 'To pay when collecting'}${link ? '\nSee your bill: ' + link : ''}\nThank you!`;
 export const readyText = b => `Hello ${b.who}, your clothes are ready at Foldr. Order no. ${b.no}. ${b.pay ? 'It is already paid.' : 'Please pay ' + money(total(b)) + ' when you collect.'} Thank you!`;
 // opens the customer's chat when it is an Indian mobile number, otherwise WhatsApp asks who to send to
 export const wa = (b, msg) => `https://wa.me/${/^[6-9]\d{9}$/.test(b.tel) ? '91' + b.tel : ''}?text=${encodeURIComponent(msg)}`;

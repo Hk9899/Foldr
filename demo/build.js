@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const css = read('public/style.css').replace(/url\(([\w-]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${readFileSync(new URL('../public/' + f, import.meta.url), 'base64')})`);
-const js = [read('public/rules.js').replace(/^export /gm, ''), read('demo/server.js'), read('public/main.js').replace(/^import .*\n/, '')].join('\n').replaceAll('</script', '<\\/script');
+const js = [...['public/rules.js', 'phone/shop.js', 'demo/server.js', 'public/main.js'].map(f => read(f).replace(/^import .*\n/gm, '').replace(/^export \{.*\n?/gm, '').replace(/^export /gm, ''))].join('\n').replaceAll('</script', '<\\/script');
 writeFileSync(process.argv[2], read('public/index.html')
   .replace(/<title>.*<\/title>/, `<title>Foldr shop cash</title>\n<meta name="claude:search" content="Working demo of a phone-first shop app for a washing and ironing shop, with made-up orders. A person takes orders with picture buttons, marks them ready or collected, opens a WhatsApp message, counts the day's cash, records spending, and reads weekly and monthly reports. Laundry blue and white with a marigold button and a paper garment tag for each order. Also: laundry order book, ironing shop cash register, dry cleaner tracker.">`)
   .replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>/g, '').replace('<link rel="stylesheet" href="style.css">', () => `<style>${css}</style>`).replace('<script type="module" src="main.js"></script>', '')

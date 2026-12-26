@@ -115,7 +115,7 @@ th,td{padding:11px 8px;text-align:right;border-bottom:1.5px solid var(--line);wh
 th:first-child,td:first-child{text-align:left}th{font-size:15px;font-weight:500;color:var(--soft)}tfoot td{font-weight:750}
 footer{border-top:1.5px solid var(--line);padding-block:20px 32px;font-size:16px;color:var(--soft)}footer .row{margin-top:8px}footer p{margin:4px 0 8px}
 #msg{position:fixed;z-index:3;inset:auto 12px calc(12px + env(safe-area-inset-bottom));max-width:520px;margin:auto;padding:14px 16px;border-radius:14px;background:var(--ink);color:#fff;font-weight:600;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
-#msg button{background:var(--gold);color:var(--ink)}
+#msg button{background:var(--gold);color:var(--ink)}.add #msg{display:none}
 
 .phone{display:none!important}
 @media(max-width:820px){
