@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Foldr</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2342d6"><meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-title" content="Foldr">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head><body>
+<header><div class="in"><b>Foldr</b>
+<button id="dTog" role="switch" hidden>Use daily cash <i></i></button>
+<nav aria-label="Screens" hidden><a href="#bills">Orders</a><a href="#daily">Daily cash</a><a href="#spending">Spending</a><a href="#reports">Reports</a></nav></div></header>
+<main class="in">
+<p id="wait">Opening Foldr…</p>
+<form id="login" novalidate hidden><h1>Log in</h1>
+ <label for="lMail">Email<input id="lMail" type="email" autocomplete="username" autocapitalize="none"></label>
+ <label for="lPass">Password<input id="lPass" type="password" autocomplete="current-password"></label>
+ <p class="err" id="lErr" role="alert" hidden></p>
+ <button class="go">Log in</button>
+</form>
+<div id="bills" hidden>
+ <div class="top"><h1>Orders</h1><button id="bGo">See all orders</button></div>
+ <div class="figs" id="bFigs"></div>
+ <div class="two">
+  <form id="bForm" novalidate><h2>New order</h2>
+   <label for="bWho">Customer name<input id="bWho" maxlength="60" autocomplete="off"></label>
+   <label for="bTel">Phone (optional) <small>10 numbers. Used for the ready message</small><input id="bTel" type="tel" inputmode="numeric" placeholder="9876543210" autocomplete="off"></label>
+   <fieldset><legend>Clothes</legend><div id="items"></div><button type="button" id="bAdd">Add more clothes</button></fieldset>
+   <label for="bDue">Ready on<input id="bDue" type="date"></label>
+   <label for="bPay">Payment<select id="bPay"><option value="">Pays when collecting<option value="Cash">Paid now, cash<option value="UPI">Paid now, UPI</select></label>
+   <p class="err" id="bErr" role="alert" hidden></p>
+   <button class="go" id="bSave">Save order</button>
+  </form>
+  <div><div class="wrap" id="bill" aria-live="polite"></div><div class="row" id="bTabs" style="margin-top:28px"></div>
+  <div id="bDay" hidden><h2 id="bDayT"></h2><div class="row"><button id="bPrev">Previous day</button><button id="bNext">Next day</button></div></div><ul id="bList"></ul></div>
+ </div>
+</div>
+<div id="daily" hidden>
+ <div class="top"><h1 id="dTitle"></h1><div class="row"><button id="dPrev">Previous day</button><button id="dNext">Next day</button></div></div>
+ <div class="two">
+  <div class="fields">
+   <label for="open">Cash in the box this morning <small>We fill in last night's count. Change it if you took money out.</small><input id="open" inputmode="decimal" autocomplete="off"></label>
+   <label for="count">Cash in the box tonight <small>Count all the notes and coins. Type the total here.</small><input id="count" inputmode="decimal" autocomplete="off"></label>
+   <p class="err" id="dErr" role="alert" hidden>Use only numbers, like 1200 or 1200.50. The box marked in red is not saved.</p>
+   <small id="dSaved" role="status">Saves as you type.</small>
+  </div>
+  <div class="wrap"><div class="tag" id="tag" aria-live="polite"></div></div>
+ </div>
+</div>
+<div id="spending" hidden>
+ <div class="top"><h1 id="sTitle"></h1><div class="row"><button id="sPrev">Previous month</button><button id="sNext">Next month</button></div></div>
+ <div class="two">
+  <form id="form" novalidate><h2 id="fTitle">Add spending</h2>
+   <label for="fCat">What for<select id="fCat"><option>Rent<option>Salary<option>Supplies<option>Electricity and water<option>Other</select></label>
+   <label for="fWho" id="whoL"><span></span><input id="fWho" maxlength="60" autocomplete="off"></label>
+   <label for="fAmt">Amount<input id="fAmt" inputmode="decimal" autocomplete="off"></label>
+   <label for="fDate">Date<input id="fDate" type="date"></label>
+   <label for="fFrom">Paid from<select id="fFrom"><option value="bank">Bank<option value="drawer">Cash box</select></label>
+   <label for="fNote">Note (optional)<input id="fNote" maxlength="80" autocomplete="off"></label>
+   <p class="err" id="fErr" role="alert" hidden></p>
+   <div class="row"><button class="go" id="fSave">Add spending</button><button type="button" id="fCancel" hidden>Cancel</button></div>
+  </form>
+  <div><div id="undo" class="row" role="status"></div><ul id="list"></ul></div>
+ </div>
+</div>
+<div id="reports" hidden>
+ <div class="top"><h1 id="rTitle"></h1><div class="row"><button id="rWeek">Weekly</button><button id="rMonth">Monthly</button><button id="rPrev">Previous</button><button id="rNext">Next</button><button id="rPrint">Print</button><button id="rCsv">Save as file</button></div></div>
+ <div class="figs" id="figs"></div>
+ <div class="two"><section><h2>Where the money went</h2><div id="bars"></div></section><section><h2>Details</h2><dl class="sum" id="sum"></dl></section></div>
+ <section><h2>Sales by customer</h2><div class="scroll"><table><thead><tr><th>Customer<th>Orders<th>Cash<th>UPI<th>Total</thead><tbody id="cust"></tbody></table></div></section>
+ <section><h2>Day by day</h2><div class="scroll"><table><thead><tr><th>Day<th>Cash<th>UPI<th>Spending<th>Left<th id="dH">Cash missing or extra</thead><tbody id="rows"></tbody><tfoot id="foot"></tfoot></table></div></section>
+</div>
+</main>
+<footer class="in" id="foot2" hidden>
+ <div id="put"><b>Use Foldr like an app</b><p id="putHow"></p><button id="putB" hidden>Add Foldr to this phone</button></div>
+ <div class="row"><button id="out">Log out</button></div>
+</footer>
+<div id="msg" role="alert" hidden><span></span><button></button></div>
+<noscript>Foldr needs JavaScript. Please turn it on in your browser.</noscript>
+</body></html>

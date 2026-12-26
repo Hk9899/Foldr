@@ -1,0 +1,279 @@
+import { add, addM, billTable, billText, checkOrder, checkSpend, day, esc, fmt, isKg, ITEMS, label, money, nice, paid, parse, plain, range, readyText, report, SERVICES, signed, sum, telBad, todayIn, total, wa, WHO } from './rules.js';
+
+const $ = i => document.getElementById(i), on = (i, f, e = 'click') => $(i).addEventListener(e, f);
+const SCREENS = ['bills', 'daily', 'spending', 'reports'], F = ['open', 'count'];
+let S, version, busy = false;
+const today = () => todayIn(S.tz), uid = () => crypto.randomUUID();
+
+// ---- talking to the server ----
+const NO_NET = 'No internet. Not saved. What you typed is still here.';
+let msgDo;
+function say(t, label = 'OK', f) { $('msg').firstChild.textContent = t; $('msg').lastChild.textContent = label; msgDo = f; $('msg').hidden = !t; }
+on('msg', e => { if (e.target.tagName == 'BUTTON') { const f = msgDo; say(''); f?.(); } });
+
+async function call(method, path, data, keepalive) {
+  let r;
+  try {
+    r = await fetch('/api' + path + (path.startsWith('/auth') ? '' : '?from=' + (S?.from ?? '')), { method, keepalive, signal: keepalive ? undefined : AbortSignal.timeout(20000), ...(data && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }) });
+  } catch { throw Object.assign(new Error(data ? NO_NET : 'No internet. Check the connection and try again.'), { net: true }); }
+  const j = await r.json().catch(() => null);
+  if (r.status == 401 && !path.startsWith('/auth')) { showLogin(); throw new Error('Please log in again. What you typed is still here.'); }
+  if (!r.ok || !j) throw Object.assign(new Error(j?.error || 'Not saved. The app has a problem. Please try again.'), { err: j?.err, status: r.status });
+  return j;
+}
+function take(s) {
+  // an older, slower answer must not hide what is being typed in Daily cash
+  for (const [d, p] of Object.entries(pend)) s.days[d] = { ...s.days[d], ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, parse(v)])) };
+  S = s; version ??= s.version;
+  if (s.version != version) newVersion();
+}
+// saves one thing at a time, so two quick taps cannot save twice
+async function send(btn, method, path, data) {
+  if (busy) return false;
+  busy = true; btn?.setAttribute('aria-busy', 'true');
+  try { const s = await call(method, path, data); say(''); take(s); return true; }
+  catch (e) { say(e.message); if (e.status == 409) setTimeout(refresh); return e; }
+  finally { busy = false; btn?.removeAttribute('aria-busy'); }
+}
+async function refresh() {
+  if (!S || busy || document.hidden || !$('login').hidden) return;
+  try { const s = await call('GET', '/state'); if (busy) return; take(s); if (!(shownScreen() == 'daily' && F.includes(document.activeElement.id))) draw(); } catch { /* the next tap or visit tries again */ }
+}
+// loads older months only when they are opened
+async function older(d) {
+  const was = S.from; S.from = addM(d, 0);
+  try { take(await call('GET', '/state')); draw(); } catch (e) { S.from = was; say(e.message, 'Try again', draw); }
+}
+// a fixed or improved version reaches every open phone; it never throws away something half typed
+const typing = () => busy || Object.keys(pend).length || [$('bWho'), $('bTel'), $('fAmt'), $('fWho'), $('fNote'), ...document.querySelectorAll('.item label:nth-of-type(3) input')].some(x => x.value) || F.includes(document.activeElement.id);
+function newVersion() { if (typing()) say('A new version of Foldr is ready.', 'Update now', () => location.reload()); else location.reload(); }
+
+function showLogin() { $('wait').hidden = true; $('login').hidden = false; for (const i of SCREENS) $(i).hidden = true; $('foot2').hidden = $('dTog').hidden = true; document.querySelector('nav').hidden = true; }
+async function start() {
+  try { take(await call('GET', '/state')); } catch (e) { if (e.net || e.status) { $('wait').textContent = e.message; say(e.message, 'Try again', start); } return; }
+  $('wait').hidden = $('login').hidden = true; $('foot2').hidden = $('dTog').hidden = false; document.querySelector('nav').hidden = false;
+  if (!$('items').children.length) addItem();
+  if (!$('bDue').value) $('bDue').value = add(today(), 2);
+  cur ??= today(); mon ??= addM(cur, 0); at ??= cur; if (!$('fDate').value) form();
+  draw();
+}
+on('login', async e => {
+  e.preventDefault(); $('lErr').hidden = true;
+  try { await call('POST', '/auth/sign-in/email', { email: $('lMail').value.trim(), password: $('lPass').value }); $('lPass').value = ''; say(''); await start(); }
+  catch (x) { $('lErr').textContent = x.net ? 'No internet. Check the connection and try again.' : x.status == 429 ? 'Too many tries. Wait one minute, then try again.' : 'The email or password is not right.'; $('lErr').hidden = false; }
+}, 'submit');
+on('out', async () => { if (await flush() === false) return; try { await call('POST', '/auth/sign-out', {}); location.reload(); } catch (e) { say(e.message); } });
+
+// ---- showing the screens ----
+let cur, mon, at, mode = 'month', edit = null, gone = null, shown = null, tab = 'received';
+const shownScreen = () => { const h = location.hash.slice(1); return SCREENS.includes(h) && (h != 'daily' || S.daily) ? h : 'bills'; };
+function draw() {
+  $('dTog').setAttribute('aria-checked', S.daily);
+  document.querySelector('nav a[href="#daily"]').hidden = !S.daily;
+  const v = shownScreen();
+  for (const i of SCREENS) { $(i).hidden = i != v; const l = document.querySelector(`nav a[href="#${i}"]`); i == v ? l.setAttribute('aria-current', 'page') : l.removeAttribute('aria-current'); }
+  ({ bills: drawBills, daily: drawDaily, spending: drawSpend, reports: drawReport })[v]();
+}
+function drawTag() {
+  const r = day(S, cur), d = r.diff;
+  $('tag').innerHTML = `<p class="big ${d < 0 ? 'short' : ''}">${d == null ? money(r.expected) : d == 0 ? 'All correct' : money(Math.abs(d)) + (d < 0 ? ' missing' : ' extra')}</p><p>${d == null ? 'should be in the box tonight. Count the cash to check.' : d == 0 ? 'The cash in the box is right.' : d < 0 ? 'Did you spend cash and forget to add it in Spending?' : 'Did you forget to mark an order as paid in cash?'}</p><dl><dt>Cash this morning<dd>${money(r.open)}<dt>Cash from bills<dd>+ ${money(r.cash)}<dt>Cash you spent<dd>− ${money(r.drawer)}<dt class="t">Should be in the box<dd class="t">${money(r.expected)}<dt>You counted<dd>${r.count == null ? 'Not yet' : money(r.count)}</dl>`;
+}
+function drawDaily() {
+  if (cur < S.from) return older(cur);
+  $('dTitle').textContent = (cur == today() ? 'Today, ' : '') + fmt(cur, { weekday: 'long', day: 'numeric', month: 'long' });
+  $('dNext').disabled = cur >= today(); const r = day(S, cur);
+  for (const f of F) { $(f).value = plain(r[f]); $(f).removeAttribute('aria-invalid'); }
+  $('dErr').hidden = true; drawTag();
+}
+function drawSpend() {
+  if (mon < S.from) return older(mon);
+  const l = S.spend.filter(x => x.date.slice(0, 7) == mon.slice(0, 7)).sort((a, b) => b.date.localeCompare(a.date));
+  $('sTitle').textContent = money(sum(l, x => x.amt)) + ' spent in ' + fmt(mon, { month: 'long', year: 'numeric' });
+  $('sNext').disabled = addM(mon, 1) > today();
+  $('list').innerHTML = l.map(x => `<li><b>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}</b><b>${money(x.amt)}</b><small>${fmt(x.date, { day: 'numeric', month: 'short' })}, ${x.from == 'bank' ? 'bank' : 'cash box'}${x.note ? '. ' + esc(x.note) : ''}</small><span class="row"><button data-e="${x.id}" aria-label="Edit ${esc(x.cat + ' ' + x.who)}">Edit</button><button data-x="${x.id}" aria-label="Delete ${esc(x.cat + ' ' + x.who)}">Delete</button></span></li>`).join('') || '<li>No spending recorded this month.</li>';
+  $('undo').innerHTML = gone ? 'Entry deleted. <button id="undoB">Undo</button>' : '';
+}
+function whoField() { const l = WHO[$('fCat').value]; $('whoL').hidden = !l; $('whoL').firstChild.textContent = l || ''; }
+let spendKey = uid();
+function form(x) {
+  edit = x?.id || null; spendKey = uid(); $('fCat').value = x?.cat || 'Rent'; $('fWho').value = x?.who || ''; $('fAmt').value = plain(x?.amt); $('fDate').value = x?.date || today(); $('fFrom').value = x?.from || 'bank'; $('fNote').value = x?.note || '';
+  $('fTitle').textContent = $('fSave').textContent = x ? 'Save changes' : 'Add spending'; $('fCancel').hidden = !x; $('fErr').hidden = true; for (const i of ['fWho', 'fAmt', 'fDate']) mark($(i), ''); whoField();
+}
+let rep;
+function drawReport() {
+  const [a, b] = range(mode, at), o = { day: 'numeric', month: 'short' };
+  if (a < S.from) return older(a);
+  const r = report(S, a, b);
+  $('rTitle').textContent = mode == 'month' ? fmt(a, { month: 'long', year: 'numeric' }) : fmt(a, o) + ' to ' + fmt(b, o);
+  rep = { r, a, b };
+  $('rWeek').setAttribute('aria-pressed', mode == 'week'); $('rMonth').setAttribute('aria-pressed', mode == 'month'); $('rNext').disabled = b >= today();
+  $('figs').innerHTML = [['Total sales', r.sales], ['Total spending', r.spend], ['Money left after spending', r.left]].map(([k, v]) => `<div>${k}<strong>${money(v)}</strong></div>`).join('');
+  $('bars').innerHTML = r.groups.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><b>${money(v)}</b><i style="width:${v / r.groups[0][1] * 100}%"></i></div>`).join('') || '<p>No spending in this period.</p>';
+  $('cust').innerHTML = r.customers.map(c => `<tr><td>${esc(c.who)}<td>${c.n}<td>${money(c.Cash)}<td>${money(c.UPI)}<td>${money(c.Cash + c.UPI)}`).join('') || '<tr class="none"><td colspan="5">No sales in this period.';
+  $('dH').hidden = !S.daily;
+  $('sum').innerHTML = [['Cash sales', money(r.cash)], ['UPI sales', money(r.upi)], ['Salaries, all employees', money(r.salary)], ...(S.daily ? [['Cash missing or extra', signed(r.diff)]] : [])].map(([k, v]) => `<dt>${k}<dd>${v}`).join('');
+  const tr = (n, x) => `<tr><td>${n}<td>${money(x.cash)}<td>${money(x.upi)}<td>${money(x.spend)}<td class="${x.cash + x.upi < x.spend ? 'neg' : ''}">${money(x.cash + x.upi - x.spend)}${S.daily ? `<td class="${x.diff < 0 ? 'neg' : ''}">${signed(x.diff)}` : ''}</tr>`;
+  $('rows').innerHTML = r.rows.map(x => tr(nice(x.d), x)).join(''); $('foot').innerHTML = tr('Total', r);
+}
+on('rPrint', () => print());
+on('rCsv', () => {
+  const { r, a, b } = rep, n = c => c == null ? '' : plain(c);
+  // a leading ' stops a spreadsheet from running a name as a formula
+  const cell = v => { v = String(v); if (/^[=+\-@\t\r]/.test(v) && !/^-?\d+\.\d\d$/.test(v)) v = "'" + v; return '"' + v.replaceAll('"', '""') + '"'; };
+  const col = x => [n(x.cash), n(x.upi), n(x.spend), n(x.cash + x.upi - x.spend), ...(S.daily ? [n(x.diff)] : [])];
+  const l = [['Day', 'Cash', 'UPI', 'Spending', 'Left', ...(S.daily ? ['Cash missing or extra'] : [])], ...r.rows.map(x => [x.d, ...col(x)]), ['Total', ...col(r)], [], ['Customer', 'Orders', 'Cash', 'UPI', 'Total'], ...r.customers.map(c => [c.who, c.n, n(c.Cash), n(c.UPI), n(c.Cash + c.UPI)]), [], ['Spending', 'Amount'], ...r.groups.map(([k, v]) => [k, n(v)])];
+  const u = URL.createObjectURL(new Blob(['\ufeff' + l.map(x => x.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
+  Object.assign(document.createElement('a'), { href: u, download: `foldr-${a}-to-${b}.csv` }).click(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+});
+
+// shows each problem under its own box; returns true when there is none
+function mark(el, msg) {
+  el.setAttribute('aria-invalid', !!msg); let e = el.nextElementSibling;
+  if (!e) { if (!msg) return; e = document.createElement('span'); e.className = 'err'; el.after(e); }
+  e.textContent = msg; e.hidden = !msg;
+}
+function check(list, box, extra = '') {
+  for (const [el, msg] of list) mark(el, msg);
+  const bad = list.filter(x => x[1]);
+  box.textContent = extra || (bad.length ? 'Not saved. Please fix the ' + (bad.length == 1 ? 'box' : bad.length + ' boxes') + ' marked in red.' : ''); box.hidden = !box.textContent;
+  bad[0]?.[0].focus(); return !bad.length && !extra;
+}
+let made = 0;
+function addItem() {
+  const k = 'i' + made++, o = a => a.map(x => `<option>${x}`).join('');
+  $('items').insertAdjacentHTML('beforeend', `<div class="item"><label for="${k}g">Item<select id="${k}g">${o(ITEMS)}</select></label><label for="${k}s">Service<select id="${k}s">${o(SERVICES)}</select></label><label for="${k}q"><span></span><input id="${k}q" inputmode="decimal" autocomplete="off"></label><label for="${k}p"><span></span><input id="${k}p" inputmode="decimal" autocomplete="off"></label><button type="button" data-r>Remove</button></div>`);
+  setItem($('items').lastElementChild);
+}
+// fills in the last price charged for the same item and service
+function setItem(el) {
+  const [g, v, , p] = el.querySelectorAll('select,input'), [q, t] = el.querySelectorAll('span'), kg = isKg(g.value);
+  q.textContent = kg ? 'Weight in kg' : 'How many'; t.textContent = kg ? 'Price per kg' : 'Price each';
+  mark(p, ''); mark(el.querySelectorAll('input')[0], '');
+  p.value = plain(S.prices[label(g.value, v.value)]);
+}
+const link = b => location.origin + '/b/' + b.token;
+function drawBills() {
+  if (tab == 'collected' && cur < S.from) return older(cur);
+  const t = today(), live = S.bills.filter(b => !b.void), of = st => live.filter(b => b.st == st).sort((a, b) => a.due.localeCompare(b.due) || a.no - b.no), wait = of('received'), ready = of('ready');
+  const l = tab == 'received' ? wait : tab == 'ready' ? ready : S.bills.filter(b => b.void ? b.voidOn == cur : b.done == cur).sort((a, b) => b.no - a.no);
+  $('bFigs').innerHTML = [['Not ready yet', wait.length], ['Ready to collect', ready.length], ['Cash today', money(paid(S, t, 'Cash'))], ['UPI today', money(paid(S, t, 'UPI'))]].map(([k, v]) => `<div>${k}<strong>${v}</strong></div>`).join('');
+  $('bTabs').innerHTML = [['received', 'Not ready (' + wait.length + ')'], ['ready', 'Ready (' + ready.length + ')'], ['collected', 'Collected']].map(([k, v]) => `<button data-t="${k}" aria-pressed="${k == tab}">${v}</button>`).join('');
+  $('bDay').hidden = tab != 'collected'; $('bNext').disabled = cur >= t;
+  $('bDayT').textContent = (cur == t ? 'Today' : nice(cur)) + ': cash ' + money(paid(S, cur, 'Cash')) + ', UPI ' + money(paid(S, cur, 'UPI'));
+  const b = S.bills.find(x => x.no == shown) || l[0]; $('bill').hidden = !b;
+  if (b) {
+    const step = b.void ? 'Cancelled, not counted in sales' : b.st == 'received' ? 'Not ready yet. Promised for ' + nice(b.due) : b.st == 'ready' ? 'Ready to collect' : 'Collected on ' + nice(b.done);
+    const go = b.void ? '' : b.st == 'received' ? '<button class="main" data-s="ready">Clothes are ready</button>'
+      : b.st == 'ready' ? `<a class="main" data-m href="${esc(wa(b, readyText(b)))}" target="_blank" rel="noopener">${b.told ? 'Send ready message again' : 'Tell customer: clothes are ready'}</a>` + (b.told ? `<p>Message opened on ${nice(b.told)}.</p>` : '') + (b.pay ? '<button data-s="collected">Collected</button>' : '<button data-s="collected" data-p="Cash">Collected, paid cash</button><button data-s="collected" data-p="UPI">Collected, paid UPI</button>') : '';
+    const share = b.void ? '' : `<a href="${esc(wa(b, billText(b, link(b))))}" target="_blank" rel="noopener">Send bill on WhatsApp</a><button data-c>Copy bill link</button>`;
+    $('bill').innerHTML = `<div class="tag"><h2>Foldr</h2><p>Order no. ${b.no}<br>Received ${nice(b.date)}<br><b>${esc(b.who)}</b>${b.tel ? '<br>' + esc(b.tel) : ''}</p>${billTable(b)}<p style="margin:14px 0 0"><b>${step}</b><br>${b.pay ? 'Paid by ' + b.pay : 'Not paid yet'}</p></div><div class="row act">${go}${share}${b.void || b.st == 'received' ? '' : '<button data-s="back">Go back one step</button>'}<button data-v>${b.void ? 'Restore order' : 'Cancel order'}</button></div>`;
+    $('bill').dataset.no = b.no;
+  }
+  $('bList').innerHTML = l.map(x => `<li class="${x.void ? 'void' : ''}"><b>${esc(x.who)}</b><b>${money(total(x))}</b><small>Order ${x.no}, ${x.pay ? 'paid ' + x.pay : 'not paid'}${x.st == 'collected' || x.void ? '' : x.st == 'received' && x.due < t ? `. <span class="late">Late, was for ${nice(x.due)}</span>` : '. For ' + nice(x.due)}</small><span class="row"><button data-o="${x.no}" aria-label="Open order ${x.no}">Open</button></span></li>`).join('') || '<li>No orders here.</li>';
+}
+
+// ---- Daily cash saves as you type ----
+const pend = {}; let timer, saving;
+for (const f of F) on(f, e => {
+  const c = parse(e.target.value), bad = c === undefined; e.target.setAttribute('aria-invalid', bad);
+  $('dErr').hidden = !F.some(k => $(k).getAttribute('aria-invalid') == 'true');
+  if (bad) { if (pend[cur]) delete pend[cur][f]; return; }
+  (S.days[cur] ??= {})[f] = c; (pend[cur] ??= {})[f] = e.target.value.trim(); drawTag();
+  $('dSaved').textContent = 'Saving…'; clearTimeout(timer); timer = setTimeout(flush, 500);
+}, 'input');
+async function flush() {
+  clearTimeout(timer);
+  if (saving) await saving;
+  return saving = (async () => {
+    for (const d of Object.keys(pend)) {
+      const sent = { ...pend[d] };
+      try {
+        const s = await call('PUT', '/days/' + d, sent, true);
+        for (const k in sent) if (pend[d]?.[k] === sent[k]) delete pend[d][k];
+        if (!Object.keys(pend[d]).length) delete pend[d];
+        take(s); $('dSaved').textContent = Object.keys(pend).length ? 'Saving…' : 'Saved.';
+      } catch (e) { $('dSaved').textContent = 'Not saved yet.'; say(e.message, 'Try again', flush); return false; }
+    }
+  })().finally(() => saving = null);
+}
+
+// ---- taps ----
+on('dPrev', () => { cur = add(cur, -1); drawDaily(); }); on('dNext', () => { cur = add(cur, 1); drawDaily(); });
+on('sPrev', () => { mon = addM(mon, -1); drawSpend(); }); on('sNext', () => { mon = addM(mon, 1); drawSpend(); });
+on('rWeek', () => { mode = 'week'; drawReport(); }); on('rMonth', () => { mode = 'month'; drawReport(); });
+const stepR = n => { at = mode == 'month' ? addM(at, n) : add(at, 7 * n); drawReport(); }; on('rPrev', () => stepR(-1)); on('rNext', () => stepR(1));
+on('fCat', whoField, 'change');
+on('dTog', async () => { if (await send($('dTog'), 'PUT', '/daily', { on: !S.daily }) === true) draw(); });
+on('fCancel', () => form());
+on('form', async e => {
+  e.preventDefault();
+  const raw = { cat: $('fCat').value, who: $('fWho').value, amt: $('fAmt').value, date: $('fDate').value, from: $('fFrom').value, note: $('fNote').value };
+  const show = err => check([[$('fWho'), err.who], [$('fAmt'), err.amt], [$('fDate'), err.date]], $('fErr'));
+  if (!show(checkSpend(raw, today()).err)) return;
+  const r = await send($('fSave'), 'PUT', '/spend/' + (edit || spendKey), raw);
+  if (r !== true) { if (r?.err) show(r.err); return; }
+  gone = null; mon = addM(raw.date, 0); form(); drawSpend();
+}, 'submit');
+on('spending', async e => {
+  const b = e.target;
+  if (b.dataset.e) { form(S.spend.find(x => x.id == b.dataset.e)); $('fAmt').focus(); }
+  if (b.dataset.x) { const id = b.dataset.x; if (await send(b, 'POST', `/spend/${id}/deleted`, { deleted: true }) === true) { gone = id; if (edit == id) form(); drawSpend(); $('undoB').focus(); } }
+  if (b.id == 'undoB' && await send(b, 'POST', `/spend/${gone}/deleted`, { deleted: false }) === true) { gone = null; drawSpend(); }
+});
+on('bPrev', () => { shown = null; cur = add(cur, -1); drawBills(); }); on('bNext', () => { shown = null; cur = add(cur, 1); drawBills(); });
+on('bAdd', addItem); on('bGo', () => $('bTabs').scrollIntoView());
+let orderKey = uid();
+on('bForm', async e => {
+  e.preventDefault();
+  const rows = [...$('items').children].map(r => [...r.querySelectorAll('select,input')]);
+  const raw = { key: orderKey, who: $('bWho').value, tel: $('bTel').value, due: $('bDue').value, pay: $('bPay').value, items: rows.map(f => { const [g, v, q, p] = f.map(x => x.value); return { g, v, q, p }; }) };
+  const show = err => check([[$('bWho'), err.who], [$('bTel'), err.tel], ...rows.flatMap((f, i) => [[f[2], err.items[i].q], [f[3], err.items[i].p]]), [$('bDue'), err.due]], $('bErr'), err.none);
+  if (!show(checkOrder(raw, today()).err)) return;
+  const r = await send($('bSave'), 'POST', '/orders', raw);
+  if (r !== true) { if (r?.err) show(r.err); return; }
+  shown = Math.max(...S.bills.map(b => b.no)); tab = 'received'; orderKey = uid();
+  $('bWho').value = $('bTel').value = telWas = ''; $('bPay').value = ''; $('bDue').value = add(today(), 2); $('items').innerHTML = ''; addItem(); drawBills(); $('bill').scrollIntoView({ block: 'nearest' });
+}, 'submit');
+// the box holds 10 numbers at most: an extra key does nothing, and a paste that is too long is refused, never cut short
+let telWas = '';
+on('bTel', e => telWas = e.target.value, 'focus');
+on('bTel', e => { const el = e.target; if (e.inputType == 'insertText' && el.value.length >= 10 && el.selectionStart == el.selectionEnd) e.preventDefault(); }, 'beforeinput');
+on('bTel', e => {
+  const el = e.target, raw = el.value.trim(); let d = raw.replace(/\D/g, '');
+  if (/^\+9?$/.test(raw)) d = raw; else if (/^\+\s*91/.test(raw) || d.length == 12 && d.startsWith('91')) d = d.slice(2); else d = d.replace(/^0+/, '');
+  const long = d.length > 10; if (long) d = telWas;
+  if (el.value != d) el.value = d;
+  if (long && (telWas.length < 10 || e.inputType == 'insertFromPaste')) { mark(el, 'That number is too long. Type exactly 10 numbers.'); e.stopPropagation(); }
+  telWas = d;
+}, 'input');
+on('bTel', e => mark(e.target, telBad(e.target.value)), 'change');
+for (const f of ['bForm', 'form']) on(f, e => { if (e.target.matches('input')) mark(e.target, ''); }, 'input');
+on('items', e => { if (e.target.matches('select')) setItem(e.target.closest('.item')); }, 'change');
+on('bills', async e => {
+  const b = e.target, t = b.dataset, x = S.bills.find(x => x.no == $('bill').dataset.no);
+  if ('r' in t) b.parentNode.remove();
+  if (t.o) { shown = +t.o; drawBills(); $('bill').scrollIntoView({ block: 'nearest' }); }
+  if (t.t) { tab = t.t; shown = null; if (tab == 'collected') cur = today(); drawBills(); }
+  if ('v' in t && await send(b, 'POST', `/orders/${x.no}/void`, { void: !x.void }) === true) { shown = x.no; drawBills(); }
+  if ('m' in t) call('POST', `/orders/${x.no}/told`, {}, true).then(s => { shown = x.no; take(s); drawBills(); }, () => {});
+  if (t.s && await send(b, 'POST', `/orders/${x.no}/step`, { from: x.st, to: t.s, pay: t.p }) === true) {
+    const y = S.bills.find(y => y.no == x.no); tab = y.st; if (y.done) cur = y.done; shown = y.no;
+    drawBills(); $('bill').querySelector('button,a').focus();
+  }
+  if ('c' in t) navigator.clipboard.writeText(link(x)).then(() => b.textContent = 'Copied', () => b.textContent = 'Copy was blocked');
+});
+addEventListener('hashchange', () => { if (S) { draw(); scrollTo(0, 0); } });
+// other phones' orders, and new versions, show up when this phone is opened again, and every minute while open
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (Object.keys(pend).length) flush(); } else refresh(); });
+addEventListener('online', refresh); setInterval(refresh, 60000);
+
+// ---- home screen ----
+let ask;
+const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone, ios = /iP(hone|ad|od)/.test(navigator.userAgent);
+$('put').hidden = app;
+$('putHow').textContent = ios ? 'In Safari, tap the Share button, then "Add to Home Screen".' : 'In Chrome, tap the three dots at the top, then "Add to Home screen" or "Install app".';
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; $('putB').hidden = false; $('putHow').hidden = true; });
+on('putB', async () => { await ask.prompt(); $('putB').hidden = true; });
+addEventListener('appinstalled', () => $('put').hidden = true);
+
+start();

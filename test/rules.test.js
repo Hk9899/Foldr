@@ -1,0 +1,51 @@
+import { test } from 'node:test';
+import A from 'node:assert/strict';
+import { amount, checkOrder, checkSpend, day, parse, range, report, todayIn, wa } from '../public/rules.js';
+
+const o = (no, p, x) => ({ no, who: 'C' + no, tel: '', items: [{ s: 'Shirt, iron', q: 1, p }], date: '2026-03-01', ...x });
+const S = {
+  bills: [
+    o(1, 60000, { pay: 'Cash', paidOn: '2026-03-10' }), o(2, 40000, { pay: 'UPI', paidOn: '2026-03-12' }), o(3, 30000), o(4, 25000, { pay: 'Cash', paidOn: '2026-03-10', void: true }),
+    o(5, 9900, { date: '2026-03-31', pay: 'Cash', paidOn: '2026-04-01' }), // handed in one month, paid in the next
+  ],
+  spend: [{ date: '2026-03-10', cat: 'Supplies', who: '', amt: 15000, from: 'drawer' }, { date: '2026-03-01', cat: 'Rent', who: '', amt: 50000, from: 'bank' }, { date: '2026-03-05', cat: 'Salary', who: 'Asha', amt: 20000, from: 'bank' }],
+  days: { '2026-03-10': { open: 100000, count: 144000 } },
+};
+test('worked example', () => {
+  const r = report(S, '2026-03-01', '2026-03-31');
+  A.deepEqual([r.cash, r.upi, r.sales, r.spend, r.left, r.salary, r.diff], [60000, 40000, 100000, 85000, 15000, 20000, -1000]);
+  for (const k of ['cash', 'upi', 'spend']) A.equal(r.rows.reduce((t, x) => t + x[k], 0), r[k]);
+  const d = day(S, '2026-03-10'); A.equal(d.expected, 145000); A.equal(d.diff, -1000);
+  A.equal(day(S, '2026-03-11').open, 144000); // this morning starts from the last count
+  A.equal(day(S, '2026-03-11').diff, null);
+  A.equal(report(S, '2026-04-01', '2026-04-30').cash, 9900);
+});
+test('customers match by phone, else by name', () => {
+  const p = { pay: 'Cash', paidOn: '2026-03-10' }, c = report({ days: {}, spend: [], bills: [o(1, 100, { ...p, who: 'Meena', tel: '9876543210' }), o(2, 100, { ...p, who: 'Meena K', tel: '9876543210' }), o(3, 100, { ...p, who: 'Ravi' }), o(4, 100, { ...p, who: 'ravi' }), o(5, 100, { ...p, who: 'Meena' })] }, '2026-03-01', '2026-03-31').customers;
+  A.deepEqual(c.map(x => x.n).sort(), [1, 2, 2]);
+});
+test('weeks, months, and the shop clock', () => {
+  A.deepEqual(range('week', '2026-03-01'), ['2026-02-23', '2026-03-01']); // a Sunday ends its week
+  A.deepEqual(range('week', '2026-12-31'), ['2026-12-28', '2027-01-03']);
+  A.deepEqual(range('month', '2028-02-10'), ['2028-02-01', '2028-02-29']);
+  A.equal(todayIn('Asia/Kolkata', new Date('2026-03-31T18:29:59Z')), '2026-03-31');
+  A.equal(todayIn('Asia/Kolkata', new Date('2026-03-31T18:30:00Z')), '2026-04-01');
+});
+test('money and weight', () => {
+  A.equal(amount({ q: 2500, p: 8000, u: 'kg' }), 20000);
+  A.deepEqual(['62.5', '62,50', '0', '', '1.234', '-1', 'abc', '1,000'].map(parse), [6250, 6250, 0, null, undefined, undefined, undefined, undefined]);
+  A.match(wa({ tel: '9876543210' }, 'a&b'), /me\/919876543210\?text=a%26b$/);
+  A.match(wa({ tel: '' }, 'x'), /me\/\?text=x$/);
+});
+test('wrong entries in every box', () => {
+  const t = '2026-03-10', ok = { who: 'மீனா', tel: '9876543210', due: t, pay: '', items: [{ g: 'Shirt', v: 'Iron', q: '2', p: '20' }] };
+  A.equal(checkOrder(ok, t).ok, true);
+  for (const [k, bad] of Object.entries({ who: ['', '  ', '55', null, 'a'.repeat(61)], tel: ['987654321', '98765432101', 'abc'], due: ['', '2026-03-09', '2027-03-11', '2026-02-30', 5], items: [[], null, 'x'] }))
+    for (const v of bad) A.equal(checkOrder({ ...ok, [k]: v }, t).ok, false, k + ' ' + v);
+  for (const [k, bad] of Object.entries({ g: ['Hat', undefined], v: ['Fold'], q: ['', '0', '-1', '1.5', '10000', 3], p: ['', '0', '-1', '1.234', 'x'] }))
+    for (const v of bad) A.equal(checkOrder({ ...ok, items: [{ ...ok.items[0], [k]: v }] }, t).ok, false, k + ' ' + v);
+  for (const q of ['0', '0.0004', '1000', 'x']) A.equal(checkOrder({ ...ok, items: [{ g: 'Clothes by kg', v: 'Iron', q, p: '80' }] }, t).ok, false, 'kg ' + q);
+  const sp = { cat: 'Rent', amt: '500', date: t, from: 'bank', who: '', note: '' };
+  A.equal(checkSpend(sp, t).ok, true);
+  for (const x of [{ amt: '0' }, { amt: '' }, { amt: '-5' }, { date: '2026-03-11' }, { date: '2025-03-09' }, { cat: 'Tax' }, { cat: 'Salary' }, { cat: 'Other', who: '12' }]) A.equal(checkSpend({ ...sp, ...x }, t).ok, false, JSON.stringify(x));
+});
