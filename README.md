@@ -10,16 +10,17 @@ Needs Node.js 22 or newer and PostgreSQL.
 4. `node --env-file=.env start.js`, then open http://localhost:3000.
 
 ## Two ways to use it
-- **One phone, no monthly pay (`render.yaml`):** all records stay inside the phone. It opens without internet; WhatsApp messages use the phone's internet. `node phone/build.js dist` makes the files, and any website host can serve them over https. In Render: New, Blueprint, choose this repository. It has not been tried on Render yet.
+- **One phone, no monthly pay:** an Android app file, made with `android/build.sh`. All screens and all records are inside the phone. It opens without internet; WhatsApp messages use the phone's internet. The same screens can also be a website: `node phone/build.js dist`.
 - **Many phones (`render-online.yaml`):** all phones share one database, with a login. This has a monthly cost. In Render: New, Blueprint, choose this repository, set the file to `render-online.yaml`, then type the owner's email and password. Any host that runs Node.js with PostgreSQL also works: set the values in `.env.example` and start with `npm run online`. The address must be https.
 
 There is no way yet to move records from the first to the second.
 
 ## Everyday care, one phone
 - **Back up:** at the bottom of every screen, "Save backup" makes a file. Keep it outside the phone. "Bring back a backup" reads it, on this phone or a new one.
-- Clearing Chrome's data, or removing the app from an iPhone, erases the records. Only a backup brings them back.
+- Removing the app, or clearing its data, erases the records. Only a backup brings them back.
+- **PDF:** Reports, "Save as PDF" makes a file with the week's or month's totals, all orders and all spending.
 - Anyone who can open the phone can open Foldr, so use the phone's screen lock.
-- **Updates:** a change on the `main` branch reaches the phone the next time Foldr is opened with internet.
+- **Updates:** make a new app file, signed with the same key, and open it on the phone. The records stay. Without that key an update is not possible, so keep the key safe and out of this repository.
 
 ## Everyday care, many phones
 - **Change the password:** change `OWNER_PASSWORD` and restart. This logs out every phone.

@@ -132,15 +132,29 @@ function drawReport() {
   const tr = (n, x) => `<tr><td>${n}<td>${money(x.cash)}<td>${money(x.upi)}<td>${money(x.spend)}<td class="${x.cash + x.upi < x.spend ? 'neg' : ''}">${money(x.cash + x.upi - x.spend)}${S.daily ? `<td class="${x.diff < 0 ? 'neg' : ''}">${signed(x.diff)}` : ''}</tr>`;
   $('rows').innerHTML = r.rows.map(x => tr(nice(x.d), x)).join(''); $('foot').innerHTML = tr('Total', r);
 }
-on('rPrint', () => print());
+// gives the person a file; inside the Android app the phone asks where to keep it. Answers ok, cancel or bad
+export function saveFile(name, type, text) {
+  if (window.Phone) return new Promise(done => { window.phoneSaved = done; Phone.save(name, type, text); });
+  const u = URL.createObjectURL(new Blob([text], { type }));
+  Object.assign(document.createElement('a'), { href: u, download: name }).click(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+  return Promise.resolve('ok');
+}
+// the PDF is the report plus every order and all spending of the same days; the phone's own "Save as PDF" makes the file
+on('rPrint', () => {
+  const { a, b } = rep, inside = x => x.date >= a && x.date <= b, d = x => fmt(x, { day: 'numeric', month: 'short' }), ST = { received: 'Not ready', ready: 'Ready', collected: 'Collected' };
+  const orders = S.bills.filter(inside), spend = S.spend.filter(inside).sort((x, y) => x.date.localeCompare(y.date));
+  $('recs').innerHTML = `<h2>All orders received</h2><table><thead><tr><th>No.<th>Day<th>Customer<th>Clothes<th>Total<th>Payment<th>Now</thead><tbody>${orders.map(x => `<tr><td>${x.no}<td>${d(x.date)}<td>${esc(x.who)}${x.tel ? '<br>' + esc(x.tel) : ''}<td>${x.items.map(i => esc(i.s) + ': ' + qty(i)).join('<br>')}<td>${money(total(x))}<td>${x.pay ? x.pay + '<br>' + d(x.paidOn) : 'Not paid'}<td>${x.void ? 'Cancelled' : ST[x.st]}</tr>`).join('') || '<tr><td colspan="7">No orders on these days.'}</tbody></table>
+<h2>All spending</h2><table><thead><tr><th>Day<th>What for<th>Paid from<th>Note<th>Amount</thead><tbody>${spend.map(x => `<tr><td>${d(x.date)}<td>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}<td>${x.from == 'bank' ? 'Bank' : 'Cash box'}<td>${esc(x.note)}<td>${money(x.amt)}</tr>`).join('') || '<tr><td colspan="5">No spending on these days.'}</tbody></table>`;
+  const name = `foldr-records-${a}-to-${b}`, was = document.title;
+  if (window.Phone) Phone.print(name); else { document.title = name; print(); document.title = was; }
+});
 on('rCsv', () => {
   const { r, a, b } = rep, n = c => c == null ? '' : plain(c);
   // a leading ' stops a spreadsheet from running a name as a formula
   const cell = v => { v = String(v); if (/^[=+\-@\t\r]/.test(v) && !/^-?\d+\.\d\d$/.test(v)) v = "'" + v; return '"' + v.replaceAll('"', '""') + '"'; };
   const col = x => [n(x.cash), n(x.upi), n(x.spend), n(x.cash + x.upi - x.spend), ...(S.daily ? [n(x.diff)] : [])];
   const l = [['Day', 'Cash', 'UPI', 'Spending', 'Left', ...(S.daily ? ['Cash missing or extra'] : [])], ...r.rows.map(x => [x.d, ...col(x)]), ['Total', ...col(r)], [], ['Customer', 'Orders', 'Cash', 'UPI', 'Total'], ...r.customers.map(c => [c.who, c.n, n(c.Cash), n(c.UPI), n(c.Cash + c.UPI)]), [], ['Spending', 'Amount'], ...r.groups.map(([k, v]) => [k, n(v)])];
-  const u = URL.createObjectURL(new Blob(['\ufeff' + l.map(x => x.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
-  Object.assign(document.createElement('a'), { href: u, download: `foldr-${a}-to-${b}.csv` }).click(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+  saveFile(`foldr-${a}-to-${b}.csv`, 'text/csv', '\ufeff' + l.map(x => x.map(cell).join(',')).join('\r\n')).then(r => r == 'bad' && say('The file was not saved. Please try again.'));
 });
 
 // shows each problem under its own box; returns true when there is none
@@ -289,7 +303,7 @@ on('bills', async e => {
     const y = S.bills.find(y => y.no == x.no); tab = y.st; if (y.done) cur = y.done; shown = y.no;
     drawBills(); $('bill').querySelector('button,a').focus();
   }
-  if ('c' in t) navigator.clipboard.writeText(link(x) || billText(x)).then(() => b.textContent = 'Copied', () => b.textContent = 'Copy was blocked');
+  if ('c' in t) (window.Phone ? Promise.resolve(Phone.copy(billText(x))) : navigator.clipboard.writeText(link(x) || billText(x))).then(() => b.textContent = 'Copied', () => b.textContent = 'Copy was blocked');
 });
 addEventListener('hashchange', () => { if (S) { draw(); scrollTo(0, 0); } });
 // other phones' orders, and new versions, show up when this phone is opened again, and every minute while open
@@ -298,7 +312,7 @@ addEventListener('online', refresh); setInterval(refresh, 60000);
 
 // ---- home screen ----
 let ask;
-const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone, ios = /iP(hone|ad|od)/.test(navigator.userAgent);
+const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone || window.Phone, ios = /iP(hone|ad|od)/.test(navigator.userAgent);
 $('put').hidden = app;
 $('putHow').textContent = ios ? 'In Safari, tap the Share button, then "Add to Home Screen".' : 'In Chrome, tap the three dots at the top, then "Add to Home screen" or "Install app".';
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; $('putB').hidden = false; $('putHow').hidden = true; });

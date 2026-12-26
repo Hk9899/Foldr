@@ -1,7 +1,0 @@
-# Puts the one-phone Foldr online on render.com as a static site: no server, no database, no monthly plan.
-services:
-  - type: web
-    name: foldr
-    runtime: static
-    buildCommand: node phone/build.js dist
-    staticPublishPath: ./dist

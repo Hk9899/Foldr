@@ -38,6 +38,16 @@ const Q = '.item label:nth-of-type(3) input', P = '.item label:nth-of-type(4) in
     await Promise.all([n.waitForEvent('load'), n.evaluate(() => navigator.serviceWorker.getRegistration().then(r => { r.update(); }))]); await has(n, '#bList', 'Meena'); A.equal(await n.evaluate(async () => (await caches.keys()).length), 1);
     // an iPhone must add it to the home screen first
     const [i] = await phone({ userAgent: devices['iPhone 14'].userAgent }); await has(i, '#wait', 'Add to Home Screen'); A(await i.isHidden('#bGo')); await pic(i, '4-iphone-first');
+    // inside the Android app: files, copy and print go to the phone
+    const ac = await b.newContext({ ...devices['Pixel 7'], viewport: { width: 390, height: 844 } }), a = await ac.newPage(); a.setDefaultTimeout(6000); a.on('pageerror', e => errs.push(e.message)); a.on('console', m => m.type() == 'error' && errs.push(m.text()));
+    await a.addInitScript(() => { window.got = []; window.say = 'ok'; window.Phone = { save: (...x) => { got.push(x); setTimeout(() => phoneSaved(say)); }, copy: x => { got.push(['copy', x]); }, print: x => { got.push([x]); } }; });
+    await a.goto(U); await a.waitForSelector('#bGo:visible'); A(await a.isHidden('#put')); A.equal(await a.evaluate(() => navigator.serviceWorker.getRegistrations().then(l => l.length)), 0);
+    await order(a, 'Divya', '2', '30'); await a.click('#bill [data-c]'); await has(a, '#bill [data-c]', 'Copied');
+    await a.evaluate(() => window.say = 'cancel'); await a.click('#safeSave'); await has(a, '#safeWhen', 'No backup yet');
+    await a.evaluate(() => window.say = 'ok'); await a.click('#safeSave'); await has(a, '#safeWhen', 'today'); await has(a, '#safeSaid', 'Backup saved');
+    await a.click('nav a[href="#reports"]'); await a.click('#rCsv'); await a.click('#rPrint');
+    const got = await a.evaluate(() => window.got); A.deepEqual(got.map(x => x[0].replace(/-\d[\d-]*(to[\d-]+)?/, '#')), ['copy', 'foldr-backup#.txt', 'foldr-backup#.txt', 'foldr#.csv', 'foldr-records#']); A(got[0][1].includes('Divya') && !got[0][1].includes('http')); A.equal(JSON.parse(got[2][2]).bills.length, 1);
+    A((await a.textContent('#recs')).includes('Divya')); A(await a.isHidden('#recs')); if (out) await a.pdf({ path: out + '/records.pdf', preferCSSPageSize: true });
     for (const w of [320, 390, 1280]) { await n.setViewportSize({ width: w, height: 800 }); A(await n.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits ' + w); }
     A.deepEqual(await n.$$eval('#safe button', a => a.filter(x => x.offsetParent && x.getBoundingClientRect().height < 44).map(x => x.id)), []);
     A.deepEqual(errs.filter(e => !/QuotaExceeded|full/.test(e)), []); console.log('ok');

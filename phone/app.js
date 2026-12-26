@@ -1,6 +1,6 @@
 // Backup, updates and opening without internet, for the Foldr that lives in one phone.
 import { installed, ios, use } from './store.js';
-import { newVersion, say } from '../public/main.js';
+import { newVersion, saveFile, say } from '../public/main.js';
 import { add, nice, todayIn } from '../public/rules.js';
 import { empty, fromBackup, toBackup } from './shop.js';
 
@@ -14,17 +14,17 @@ async function show() {
   $('safeUndo').hidden = !before;
 }
 async function save() {
-  const { shop = empty() } = await use(['shop']), name = `foldr-backup-${today()}.txt`, file = new File([toBackup(shop, today())], name, { type: 'text/plain' });
+  const { shop = empty() } = await use(['shop']), name = `foldr-backup-${today()}.txt`, text = toBackup(shop, today()), file = new File([text], name, { type: 'text/plain' });
   let sent = false;
   if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer:coarse)').matches) {
     try { await navigator.share({ files: [file] }); sent = true; } catch (e) { if (e.name == 'AbortError') return; }
   }
-  if (!sent) { const u = URL.createObjectURL(file); Object.assign(document.createElement('a'), { href: u, download: name }).click(); setTimeout(() => URL.revokeObjectURL(u), 10000); }
+  if (!sent) { const r = await saveFile(name, 'text/plain', text); if (r == 'cancel') return; if (r != 'ok') throw new Error('backup not saved'); }
   await use(['shop'], () => ({ put: { backup: today() } }));
-  $('safeSaid').textContent = sent ? 'Backup sent.' : 'Backup is in this phone\'s Downloads. Send it to yourself on WhatsApp or email too, so it is safe if the phone is lost.';
+  $('safeSaid').textContent = sent ? 'Backup sent.' : window.Phone ? 'Backup saved. If it is only in this phone, send it to yourself on WhatsApp too.' : 'Backup is in this phone\'s Downloads. Send it to yourself on WhatsApp or email too, so it is safe if the phone is lost.';
   show();
 }
-const trouble = e => { console.error(e); say('That did not work. Nothing was changed. Please try again.'); };
+const trouble = e => { console.error(e); say('That did not work. Please try again.'); };
 $('safeSave').addEventListener('click', () => save().catch(trouble));
 
 let ready;
@@ -43,7 +43,7 @@ $('safeYes').addEventListener('click', () => use(['shop'], ({ shop = empty() }) 
 $('safeUndo').addEventListener('click', () => use(['shop', 'before'], ({ shop, before }) => ({ put: { shop: before, before: shop } })).then(() => location.reload(), trouble));
 
 // a new version is loaded in the background and used at once, unless something is half typed
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && !window.Phone) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r => document.addEventListener('visibilitychange', () => document.hidden || r.update().catch(() => {})), console.error);
   navigator.serviceWorker.addEventListener('controllerchange', () => had && newVersion());

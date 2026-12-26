@@ -71,11 +71,13 @@
  </div>
 </div>
 <div id="reports" hidden>
- <div class="top"><h1 id="rTitle"></h1><div class="row"><button id="rWeek">Weekly</button><button id="rMonth">Monthly</button><button id="rPrev">Previous</button><button id="rNext">Next</button><button id="rPrint">Print</button><button id="rCsv">Save as file</button></div></div>
+ <p class="paper"><b>Foldr</b>, shop records</p>
+ <div class="top"><h1 id="rTitle"></h1><div class="row"><button id="rWeek">Weekly</button><button id="rMonth">Monthly</button><button id="rPrev">Previous</button><button id="rNext">Next</button><button id="rPrint">Save as PDF</button><button id="rCsv">Save for Excel</button></div></div>
  <div class="figs" id="figs"></div>
  <div class="two"><section><h2>Where the money went</h2><div id="bars"></div></section><section><h2>Details</h2><dl class="sum" id="sum"></dl></section></div>
  <section><h2>Sales by customer</h2><div class="scroll"><table><thead><tr><th>Customer<th>Orders<th>Cash<th>UPI<th>Total</thead><tbody id="cust"></tbody></table></div></section>
  <section><h2>Day by day</h2><div class="scroll"><table><thead><tr><th>Day<th>Cash<th>UPI<th>Spending<th>Left<th id="dH">Cash missing or extra</thead><tbody id="rows"></tbody><tfoot id="foot"></tfoot></table></div></section>
+ <div class="paper" id="recs"></div>
 </div>
 </main>
 <footer class="in" id="foot2" hidden>

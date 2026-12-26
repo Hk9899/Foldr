@@ -23,7 +23,7 @@ export async function use(keys, f) {
 }
 
 export const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
-export const installed = matchMedia('(display-mode: standalone)').matches || !!navigator.standalone;
+export const installed = matchMedia('(display-mode: standalone)').matches || !!navigator.standalone || !!window.Phone;
 const answer = (status, j) => new Response(JSON.stringify(j), { status, headers: { 'Content-Type': 'application/json' } });
 window.fetch = async (url, o) => {
   // on an iPhone the home screen app has its own records, so nothing may be typed before it is added
