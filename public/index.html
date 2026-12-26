@@ -8,9 +8,10 @@
 <link rel="stylesheet" href="style.css">
 <script type="module" src="main.js"></script>
 </head><body>
-<header><div class="in"><b>Foldr</b>
-<button id="dTog" role="switch" hidden>Use daily cash <i></i></button>
-<nav aria-label="Screens" hidden><a href="#bills">Orders</a><a href="#daily">Daily cash</a><a href="#spending">Spending</a><a href="#reports">Reports</a></nav></div></header>
+<svg hidden xmlns="http://www.w3.org/2000/svg"><symbol id="i-shirt" viewBox="0 0 24 24"><path class="f" d="M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3a4 4 0 0 1-8 0Z"/></symbol><symbol id="i-pant" viewBox="0 0 24 24"><path class="f" d="M7 3h10l1 18h-4.500L12 10l-1.500 11H6Z"/><path d="M7 6.500h10"/></symbol><symbol id="i-saree" viewBox="0 0 24 24"><path class="f" d="M5 4h14v13H5Z"/><path d="M5 8h14M5 13.500h14M7 17v3M10.300 17v3M13.700 17v3M17 17v3"/></symbol><symbol id="i-kg" viewBox="0 0 24 24"><path class="f" d="M4 10h16l-1.500 11h-13Z"/><path d="M12 10V7M7 7a5 5 0 0 1 10 0M12 17l2.500-3"/></symbol><symbol id="i-other" viewBox="0 0 24 24"><path d="M12 9V7.500a2 2 0 1 0-2-2"/><path class="f" d="m12 9 9 7a1.500 1.500 0 0 1-1 2.700H4A1.500 1.500 0 0 1 3 16Z"/></symbol><symbol id="i-iron" viewBox="0 0 24 24"><path class="f" d="M3 18c0-5 4-8 9-8h6l3 8Z"/><path d="M8 6h8a2 2 0 0 1 2 2v2M3 21h18"/></symbol><symbol id="i-wash" viewBox="0 0 24 24"><path class="f" d="M3 8h18l-2.200 12H5.200Z"/><path d="M4 11.500c1.500-1.500 3-1.500 4.200 0s2.700 1.500 4 0 2.700-1.500 4 0 2.300 1.500 3.800 0M9 4v1M15 3v2"/></symbol><symbol id="i-both" viewBox="0 0 24 24"><path class="f" d="M2 4h12l-1.300 7H3.300Z"/><path class="f" d="M9 21c0-3.500 2.500-5.500 6-5.500h4.500L22 21Z"/><path d="M14 13h4a1.500 1.500 0 0 1 1.500 1.500v1"/></symbol><symbol id="i-later" viewBox="0 0 24 24"><circle class="f" cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></symbol><symbol id="i-cash" viewBox="0 0 24 24"><path class="f" d="M2 6h20v12H2Z"/><path d="M9.500 9h5M9.500 11.200h5M9.500 9c3 0 3.500 4.200 0 4.200l3.500 2.800"/></symbol><symbol id="i-upi" viewBox="0 0 24 24"><rect class="f" x="6" y="2" width="12" height="20" rx="2.500"/><path d="m9.500 12 2 2 3.500-4M11 19h2"/></symbol><symbol id="i-bank" viewBox="0 0 24 24"><path class="f" d="m12 3 9 5H3Z"/><path d="M5.500 11v6M10 11v6M14 11v6M18.500 11v6M3 20.500h18"/></symbol><symbol id="i-shop" viewBox="0 0 24 24"><path class="f" d="M4 4h16l1.500 5h-19Z"/><path d="M4 9v11h16V9M9.500 20v-6h5v6"/></symbol><symbol id="i-person" viewBox="0 0 24 24"><circle class="f" cx="12" cy="7.500" r="4"/><path class="f" d="M4 21c0-5 3.500-7.500 8-7.500s8 2.500 8 7.500Z"/></symbol><symbol id="i-soap" viewBox="0 0 24 24"><path class="f" d="M7 9h10v12H7Z"/><path d="M10 9V5h4v4M10 5V3h6M10 14h4"/></symbol><symbol id="i-bolt" viewBox="0 0 24 24"><path class="f" d="M13 2 5 13.500h6L10 22l9-12h-6.500Z"/></symbol><symbol id="i-box" viewBox="0 0 24 24"><path class="f" d="M3 9h18v11H3Z"/><path d="M6 9V5h12v4M8 13.500h8M10 16.500h4"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 21h18"/><path class="f" d="M5 12h3.500v9H5ZM10.300 4h3.500v17h-3.500ZM15.600 8h3.500v13h-3.500Z"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path stroke-width="2.600" d="M12 5v14M5 12h14"/></symbol><symbol id="i-done" viewBox="0 0 24 24"><path class="f" d="M4 8h16v12H4Z"/><path d="M8 8a4 4 0 0 1 8 0M9 14l2.200 2.200L15.500 12"/></symbol></svg>
+<header><div class="in"><b><svg class="ic" aria-hidden="true"><use href="#i-shirt"/></svg>Foldr</b>
+
+<nav aria-label="Screens" hidden><a href="#bills"><svg class="ic" aria-hidden="true"><use href="#i-other"/></svg>Orders</a><a href="#daily"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg>Daily cash</a><a href="#spending"><svg class="ic" aria-hidden="true"><use href="#i-cash"/></svg>Spending</a><a href="#reports"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>Reports</a></nav><button id="dTog" role="switch" hidden>Use daily cash <i></i></button></div></header>
 <main class="in">
 <p id="wait">Opening Foldr…</p>
 <form id="login" novalidate hidden><h1>Log in</h1>
@@ -19,20 +20,22 @@
  <p class="err" id="lErr" role="alert" hidden></p>
  <button class="go">Log in</button>
 </form>
-<div id="bills" hidden>
- <div class="top"><h1>Orders</h1><button id="bGo">See all orders</button></div>
+<div id="bills" class="shut" hidden>
+ <div class="top"><h1>Orders</h1></div>
  <div class="figs" id="bFigs"></div>
+ <button class="new phone" id="bGo"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>New order</button>
  <div class="two">
   <form id="bForm" novalidate><h2>New order</h2>
    <label for="bWho">Customer name<input id="bWho" maxlength="60" autocomplete="off"></label>
    <label for="bTel">Phone (optional) <small>10 numbers. Used for the ready message</small><input id="bTel" type="tel" inputmode="numeric" placeholder="9876543210" autocomplete="off"></label>
    <fieldset><legend>Clothes</legend><div id="items"></div><button type="button" id="bAdd">Add more clothes</button></fieldset>
    <label for="bDue">Ready on<input id="bDue" type="date"></label>
-   <label for="bPay">Payment<select id="bPay"><option value="">Pays when collecting<option value="Cash">Paid now, cash<option value="UPI">Paid now, UPI</select></label>
+   <label for="bPay">Payment<select id="bPay" data-pick><option value="">Pays when collecting<option value="Cash">Paid now, cash<option value="UPI">Paid now, UPI</select></label>
    <p class="err" id="bErr" role="alert" hidden></p>
    <button class="go" id="bSave">Save order</button>
+   <button type="button" id="bClose">Back to orders</button>
   </form>
-  <div><div class="wrap" id="bill" aria-live="polite"></div><div class="row" id="bTabs" style="margin-top:28px"></div>
+  <div><div class="wrap" id="bill" aria-live="polite"></div><div class="row" id="bTabs"></div>
   <div id="bDay" hidden><h2 id="bDayT"></h2><div class="row"><button id="bPrev">Previous day</button><button id="bNext">Next day</button></div></div><ul id="bList"></ul></div>
  </div>
 </div>
@@ -48,18 +51,19 @@
   <div class="wrap"><div class="tag" id="tag" aria-live="polite"></div></div>
  </div>
 </div>
-<div id="spending" hidden>
+<div id="spending" class="shut" hidden>
  <div class="top"><h1 id="sTitle"></h1><div class="row"><button id="sPrev">Previous month</button><button id="sNext">Next month</button></div></div>
+ <button class="new phone" id="sGo"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Add spending</button>
  <div class="two">
   <form id="form" novalidate><h2 id="fTitle">Add spending</h2>
-   <label for="fCat">What for<select id="fCat"><option>Rent<option>Salary<option>Supplies<option>Electricity and water<option>Other</select></label>
+   <label for="fCat">What for<select id="fCat" data-pick><option>Rent<option>Salary<option>Supplies<option>Electricity and water<option>Other</select></label>
    <label for="fWho" id="whoL"><span></span><input id="fWho" maxlength="60" autocomplete="off"></label>
    <label for="fAmt">Amount<input id="fAmt" inputmode="decimal" autocomplete="off"></label>
    <label for="fDate">Date<input id="fDate" type="date"></label>
-   <label for="fFrom">Paid from<select id="fFrom"><option value="bank">Bank<option value="drawer">Cash box</select></label>
+   <label for="fFrom">Paid from<select id="fFrom" data-pick><option value="bank">Bank<option value="drawer">Cash box</select></label>
    <label for="fNote">Note (optional)<input id="fNote" maxlength="80" autocomplete="off"></label>
    <p class="err" id="fErr" role="alert" hidden></p>
-   <div class="row"><button class="go" id="fSave">Add spending</button><button type="button" id="fCancel" hidden>Cancel</button></div>
+   <div class="row"><button class="go" id="fSave">Add spending</button><button type="button" id="fCancel" hidden>Cancel</button><button type="button" id="fClose">Back to list</button></div>
   </form>
   <div><div id="undo" class="row" role="status"></div><ul id="list"></ul></div>
  </div>

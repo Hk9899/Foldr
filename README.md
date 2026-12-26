@@ -18,6 +18,9 @@ Needs Node.js 22 or newer and PostgreSQL.
 - **Back up:** `pg_dump "$DATABASE_URL" -Fc -f foldr-backup.dump`. Bring it back into a new, empty database: `pg_restore -d "$NEW_DATABASE_URL" foldr-backup.dump`. Orders and spending are never erased by the app; deleted spending is only hidden.
 - The shop's clock is India time. `SHOP_TIME_ZONE` changes it.
 
+## Demo
+`node demo/build.js demo.html` puts the real screens and made-up orders in one file, to try a new look before it goes online.
+
 ## Tests
 - `TEST_DATABASE_URL=postgres://... npm test` with an empty database.
 - `DATABASE_URL=postgres://... node test/phone.cjs` with an empty database and Playwright. It uses the app in a phone-size browser.

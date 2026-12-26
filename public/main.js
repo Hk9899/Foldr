@@ -1,9 +1,25 @@
-import { add, addM, billTable, billText, checkOrder, checkSpend, day, esc, fmt, isKg, ITEMS, label, money, nice, paid, parse, plain, range, readyText, report, SERVICES, signed, sum, telBad, todayIn, total, wa, WHO } from './rules.js';
+import { add, addM, amount, billTable, billText, checkOrder, checkSpend, day, esc, fmt, isKg, ITEMS, label, money, nice, paid, parse, plain, qty, range, readyText, report, SERVICES, signed, sum, telBad, todayIn, total, wa, WHO } from './rules.js';
 
 const $ = i => document.getElementById(i), on = (i, f, e = 'click') => $(i).addEventListener(e, f);
 const SCREENS = ['bills', 'daily', 'spending', 'reports'], F = ['open', 'count'];
 let S, version, busy = false;
 const today = () => todayIn(S.tz), uid = () => crypto.randomUUID();
+
+// ---- choices as pictures ----
+const PIC = { Shirt: 'shirt', Pant: 'pant', Saree: 'saree', 'Clothes by kg': 'kg', Other: 'other', Iron: 'iron', 'Wash and iron': 'both', Wash: 'wash', Rent: 'shop', Salary: 'person', Supplies: 'soap', 'Electricity and water': 'bolt', '': 'later', Cash: 'cash', UPI: 'upi', bank: 'bank', drawer: 'box' };
+const SAY = { 'Clothes by kg': 'By kg', 'Electricity and water': 'Electric, water', '': 'Pays later', Cash: 'Paid cash', UPI: 'Paid UPI' };
+const ic = k => `<svg class="ic" aria-hidden="true"><use href="#i-${k}"/></svg>`;
+// draws picture buttons for a list; the list keeps the value, so everything else works the same
+function pick(s) {
+  if (!s.classList.contains('src')) { s.classList.add('src'); s.insertAdjacentHTML('afterend', '<span class="pick" aria-hidden="true"></span>'); s.addEventListener('change', () => pick(s)); }
+  s.nextElementSibling.innerHTML = [...s.options].map(o => `<button type="button" tabindex="-1" data-k="${o.value}" aria-pressed="${o.selected}">${ic(PIC[o.value])}${SAY[o.value] ?? o.text}</button>`).join('');
+}
+addEventListener('click', e => {
+  const b = e.target.closest?.('.pick button'); if (!b) return;
+  const s = b.parentNode.previousElementSibling; s.value = b.dataset.k; s.dispatchEvent(new Event('change', { bubbles: true }));
+});
+// on phones the form opens over the list
+function openForm(i, open) { $(i).classList.toggle('shut', !open); if (matchMedia('(max-width:820px)').matches) scrollTo(0, 0); }
 
 // ---- talking to the server ----
 const NO_NET = 'No internet. Not saved. What you typed is still here.';
@@ -53,6 +69,7 @@ async function start() {
   try { take(await call('GET', '/state')); } catch (e) { if (e.net || e.status) { $('wait').textContent = e.message; say(e.message, 'Try again', start); } return; }
   $('wait').hidden = $('login').hidden = true; $('foot2').hidden = $('dTog').hidden = false; document.querySelector('nav').hidden = false;
   if (!$('items').children.length) addItem();
+  document.querySelectorAll('[data-pick]').forEach(pick);
   if (!$('bDue').value) $('bDue').value = add(today(), 2);
   cur ??= today(); mon ??= addM(cur, 0); at ??= cur; if (!$('fDate').value) form();
   draw();
@@ -76,7 +93,7 @@ function draw() {
 }
 function drawTag() {
   const r = day(S, cur), d = r.diff;
-  $('tag').innerHTML = `<p class="big ${d < 0 ? 'short' : ''}">${d == null ? money(r.expected) : d == 0 ? 'All correct' : money(Math.abs(d)) + (d < 0 ? ' missing' : ' extra')}</p><p>${d == null ? 'should be in the box tonight. Count the cash to check.' : d == 0 ? 'The cash in the box is right.' : d < 0 ? 'Did you spend cash and forget to add it in Spending?' : 'Did you forget to mark an order as paid in cash?'}</p><dl><dt>Cash this morning<dd>${money(r.open)}<dt>Cash from bills<dd>+ ${money(r.cash)}<dt>Cash you spent<dd>− ${money(r.drawer)}<dt class="t">Should be in the box<dd class="t">${money(r.expected)}<dt>You counted<dd>${r.count == null ? 'Not yet' : money(r.count)}</dl>`;
+  $('tag').innerHTML = `<p class="big ${d == null ? 'due' : d ? 'short' : ''}">${d == null ? money(r.expected) : d == 0 ? 'All correct' : money(Math.abs(d)) + (d < 0 ? ' missing' : ' extra')}</p><p>${d == null ? 'should be in the box tonight. Count the cash to check.' : d == 0 ? 'The cash in the box is right.' : d < 0 ? 'Did you spend cash and forget to add it in Spending?' : 'Did you forget to mark an order as paid in cash?'}</p><dl><dt>Cash this morning<dd>${money(r.open)}<dt>Cash from bills<dd>+ ${money(r.cash)}<dt>Cash you spent<dd>− ${money(r.drawer)}<dt class="t">Should be in the box<dd class="t">${money(r.expected)}<dt>You counted<dd>${r.count == null ? 'Not yet' : money(r.count)}</dl>`;
 }
 function drawDaily() {
   if (cur < S.from) return older(cur);
@@ -97,7 +114,7 @@ function whoField() { const l = WHO[$('fCat').value]; $('whoL').hidden = !l; $('
 let spendKey = uid();
 function form(x) {
   edit = x?.id || null; spendKey = uid(); $('fCat').value = x?.cat || 'Rent'; $('fWho').value = x?.who || ''; $('fAmt').value = plain(x?.amt); $('fDate').value = x?.date || today(); $('fFrom').value = x?.from || 'bank'; $('fNote').value = x?.note || '';
-  $('fTitle').textContent = $('fSave').textContent = x ? 'Save changes' : 'Add spending'; $('fCancel').hidden = !x; $('fErr').hidden = true; for (const i of ['fWho', 'fAmt', 'fDate']) mark($(i), ''); whoField();
+  $('fTitle').textContent = $('fSave').textContent = x ? 'Save changes' : 'Add spending'; $('fCancel').hidden = !x; $('fErr').hidden = true; for (const i of ['fWho', 'fAmt', 'fDate']) mark($(i), ''); whoField(); pick($('fCat')); pick($('fFrom'));
 }
 let rep;
 function drawReport() {
@@ -138,38 +155,45 @@ function check(list, box, extra = '') {
   box.textContent = extra || (bad.length ? 'Not saved. Please fix the ' + (bad.length == 1 ? 'box' : bad.length + ' boxes') + ' marked in red.' : ''); box.hidden = !box.textContent;
   bad[0]?.[0].focus(); return !bad.length && !extra;
 }
+const toBill = () => $('bill').scrollIntoView({ block: matchMedia('(max-width:820px)').matches ? 'start' : 'nearest' });
 let made = 0;
 function addItem() {
   const k = 'i' + made++, o = a => a.map(x => `<option>${x}`).join('');
-  $('items').insertAdjacentHTML('beforeend', `<div class="item"><label for="${k}g">Item<select id="${k}g">${o(ITEMS)}</select></label><label for="${k}s">Service<select id="${k}s">${o(SERVICES)}</select></label><label for="${k}q"><span></span><input id="${k}q" inputmode="decimal" autocomplete="off"></label><label for="${k}p"><span></span><input id="${k}p" inputmode="decimal" autocomplete="off"></label><button type="button" data-r>Remove</button></div>`);
-  setItem($('items').lastElementChild);
+  $('items').insertAdjacentHTML('beforeend', `<div class="item"><label for="${k}g">Item<select id="${k}g" data-pick>${o(ITEMS)}</select></label><label for="${k}s">Service<select id="${k}s" data-pick>${o(SERVICES)}</select></label><label for="${k}q"><span></span><button type="button" class="less" tabindex="-1" aria-label="One less">−</button><button type="button" class="more" tabindex="-1" aria-label="One more">+</button><input id="${k}q" inputmode="decimal" autocomplete="off"></label><label for="${k}p"><span></span><input id="${k}p" inputmode="decimal" autocomplete="off"></label><button type="button" data-r>Remove</button></div>`);
+  const el = $('items').lastElementChild; el.querySelectorAll('select').forEach(pick); setItem(el); sumUp();
 }
 // fills in the last price charged for the same item and service
 function setItem(el) {
-  const [g, v, , p] = el.querySelectorAll('select,input'), [q, t] = el.querySelectorAll('span'), kg = isKg(g.value);
-  q.textContent = kg ? 'Weight in kg' : 'How many'; t.textContent = kg ? 'Price per kg' : 'Price each';
+  const [g, v, , p] = el.querySelectorAll('select,input'), [q, t] = el.querySelectorAll('label>span:first-child'), kg = isKg(g.value);
+  q.textContent = kg ? 'Weight in kg' : 'How many'; t.textContent = kg ? 'Price per kg' : 'Price each'; q.parentNode.classList.toggle('kg', kg);
   mark(p, ''); mark(el.querySelectorAll('input')[0], '');
   p.value = plain(S.prices[label(g.value, v.value)]);
+}
+// what the save button says: the total of the lines that are filled in
+const typed = () => [...$('items').children].map(r => { const [g, v, q, p] = [...r.querySelectorAll('select,input')].map(x => x.value); return { g, v, q, p }; });
+function sumUp() {
+  const c = checkOrder({ items: typed() }, today()), t = sum(c.value.items.filter((x, i) => !c.err.items[i].q && !c.err.items[i].p), amount);
+  $('bSave').textContent = 'Save order' + (t ? ', ' + money(t) : '');
 }
 const link = b => location.origin + '/b/' + b.token;
 function drawBills() {
   if (tab == 'collected' && cur < S.from) return older(cur);
   const t = today(), live = S.bills.filter(b => !b.void), of = st => live.filter(b => b.st == st).sort((a, b) => a.due.localeCompare(b.due) || a.no - b.no), wait = of('received'), ready = of('ready');
   const l = tab == 'received' ? wait : tab == 'ready' ? ready : S.bills.filter(b => b.void ? b.voidOn == cur : b.done == cur).sort((a, b) => b.no - a.no);
-  $('bFigs').innerHTML = [['Not ready yet', wait.length], ['Ready to collect', ready.length], ['Cash today', money(paid(S, t, 'Cash'))], ['UPI today', money(paid(S, t, 'UPI'))]].map(([k, v]) => `<div>${k}<strong>${v}</strong></div>`).join('');
-  $('bTabs').innerHTML = [['received', 'Not ready (' + wait.length + ')'], ['ready', 'Ready (' + ready.length + ')'], ['collected', 'Collected']].map(([k, v]) => `<button data-t="${k}" aria-pressed="${k == tab}">${v}</button>`).join('');
+  $('bFigs').innerHTML = [['Cash today', money(paid(S, t, 'Cash'))], ['UPI today', money(paid(S, t, 'UPI'))]].map(([k, v]) => `<div>${k}<strong>${v}</strong></div>`).join('');
+  $('bTabs').innerHTML = [['received', `<b>${wait.length}</b> Not ready`], ['ready', `<b>${ready.length}</b> Ready`], ['collected', ic('done') + ' Collected']].map(([k, v]) => `<button data-t="${k}" aria-pressed="${k == tab}">${v}</button>`).join('');
   $('bDay').hidden = tab != 'collected'; $('bNext').disabled = cur >= t;
   $('bDayT').textContent = (cur == t ? 'Today' : nice(cur)) + ': cash ' + money(paid(S, cur, 'Cash')) + ', UPI ' + money(paid(S, cur, 'UPI'));
-  const b = S.bills.find(x => x.no == shown) || l[0]; $('bill').hidden = !b;
+  const b = S.bills.find(x => x.no == shown) || l[0]; $('bill').hidden = !b; $('bill').classList.toggle('auto', shown == null);
   if (b) {
     const step = b.void ? 'Cancelled, not counted in sales' : b.st == 'received' ? 'Not ready yet. Promised for ' + nice(b.due) : b.st == 'ready' ? 'Ready to collect' : 'Collected on ' + nice(b.done);
     const go = b.void ? '' : b.st == 'received' ? '<button class="main" data-s="ready">Clothes are ready</button>'
-      : b.st == 'ready' ? `<a class="main" data-m href="${esc(wa(b, readyText(b)))}" target="_blank" rel="noopener">${b.told ? 'Send ready message again' : 'Tell customer: clothes are ready'}</a>` + (b.told ? `<p>Message opened on ${nice(b.told)}.</p>` : '') + (b.pay ? '<button data-s="collected">Collected</button>' : '<button data-s="collected" data-p="Cash">Collected, paid cash</button><button data-s="collected" data-p="UPI">Collected, paid UPI</button>') : '';
+      : b.st == 'ready' ? `<a class="main" data-m href="${esc(wa(b, readyText(b)))}" target="_blank" rel="noopener">${b.told ? 'Send ready message again' : 'Tell customer: clothes are ready'}</a>` + (b.told ? `<p>Message opened on ${nice(b.told)}.</p>` : '') + (b.pay ? '<button class="pay" data-s="collected">Collected</button>' : `<button class="pay" data-s="collected" data-p="Cash">${ic('cash')}Collected, paid cash</button><button class="pay" data-s="collected" data-p="UPI">${ic('upi')}Collected, paid UPI</button>`) : '';
     const share = b.void ? '' : `<a href="${esc(wa(b, billText(b, link(b))))}" target="_blank" rel="noopener">Send bill on WhatsApp</a><button data-c>Copy bill link</button>`;
-    $('bill').innerHTML = `<div class="tag"><h2>Foldr</h2><p>Order no. ${b.no}<br>Received ${nice(b.date)}<br><b>${esc(b.who)}</b>${b.tel ? '<br>' + esc(b.tel) : ''}</p>${billTable(b)}<p style="margin:14px 0 0"><b>${step}</b><br>${b.pay ? 'Paid by ' + b.pay : 'Not paid yet'}</p></div><div class="row act">${go}${share}${b.void || b.st == 'received' ? '' : '<button data-s="back">Go back one step</button>'}<button data-v>${b.void ? 'Restore order' : 'Cancel order'}</button></div>`;
+    $('bill').innerHTML = `<div class="tag"><h2>Foldr</h2><p>Order no. ${b.no}<br>Received ${nice(b.date)}<br><b>${esc(b.who)}</b>${b.tel ? '<br>' + esc(b.tel) : ''}</p>${b.void ? '' : `<ol class="steps">${['Received', 'Ready', 'Collected'].map((x, i) => `<li class="${i <= ['received', 'ready', 'collected'].indexOf(b.st) ? 'on' : ''}">${x}</li>`).join('')}</ol>`}${billTable(b)}<p style="margin:10px 0 0"><b>${step}</b><br>${b.pay ? 'Paid by ' + b.pay : 'Not paid yet'}</p></div><div class="row act">${go}${share}${b.void || b.st == 'received' ? '' : '<button data-s="back">Go back one step</button>'}<button data-v>${b.void ? 'Restore order' : 'Cancel order'}</button><button class="shutBill" data-z>Close</button></div>`;
     $('bill').dataset.no = b.no;
   }
-  $('bList').innerHTML = l.map(x => `<li class="${x.void ? 'void' : ''}"><b>${esc(x.who)}</b><b>${money(total(x))}</b><small>Order ${x.no}, ${x.pay ? 'paid ' + x.pay : 'not paid'}${x.st == 'collected' || x.void ? '' : x.st == 'received' && x.due < t ? `. <span class="late">Late, was for ${nice(x.due)}</span>` : '. For ' + nice(x.due)}</small><span class="row"><button data-o="${x.no}" aria-label="Open order ${x.no}">Open</button></span></li>`).join('') || '<li>No orders here.</li>';
+  $('bList').innerHTML = l.map(x => `<li class="${x.void ? 'void' : ''}"><b>${esc(x.who)}</b><b>${money(total(x))}</b><span class="kit">${x.items.map(i => `<span>${ic(PIC[i.s.split(', ')[0]])}${qty(i)}</span>`).join('')}</span><small>Order ${x.no}, ${x.pay ? 'paid ' + x.pay : 'not paid'}${x.st == 'collected' || x.void ? '' : x.st == 'received' && x.due < t ? `. <span class="late">Late, ${nice(x.due)}</span>` : '. For ' + nice(x.due)}</small><span class="row"><button data-o="${x.no}" aria-label="Open order ${x.no}">Open</button></span></li>`).join('') || `<li>${tab == 'received' ? 'No orders to iron now. Tap New order when a customer comes.' : tab == 'ready' ? 'Nothing is waiting to be collected.' : 'Nothing was collected on this day.'}</li>`;
 }
 
 // ---- Daily cash saves as you type ----
@@ -204,7 +228,7 @@ on('rWeek', () => { mode = 'week'; drawReport(); }); on('rMonth', () => { mode =
 const stepR = n => { at = mode == 'month' ? addM(at, n) : add(at, 7 * n); drawReport(); }; on('rPrev', () => stepR(-1)); on('rNext', () => stepR(1));
 on('fCat', whoField, 'change');
 on('dTog', async () => { if (await send($('dTog'), 'PUT', '/daily', { on: !S.daily }) === true) draw(); });
-on('fCancel', () => form());
+on('fCancel', () => { form(); openForm('spending', false); });
 on('form', async e => {
   e.preventDefault();
   const raw = { cat: $('fCat').value, who: $('fWho').value, amt: $('fAmt').value, date: $('fDate').value, from: $('fFrom').value, note: $('fNote').value };
@@ -212,27 +236,29 @@ on('form', async e => {
   if (!show(checkSpend(raw, today()).err)) return;
   const r = await send($('fSave'), 'PUT', '/spend/' + (edit || spendKey), raw);
   if (r !== true) { if (r?.err) show(r.err); return; }
-  gone = null; mon = addM(raw.date, 0); form(); drawSpend();
+  gone = null; mon = addM(raw.date, 0); form(); drawSpend(); openForm('spending', false);
 }, 'submit');
 on('spending', async e => {
   const b = e.target;
-  if (b.dataset.e) { form(S.spend.find(x => x.id == b.dataset.e)); $('fAmt').focus(); }
+  if (b.dataset.e) { form(S.spend.find(x => x.id == b.dataset.e)); openForm('spending', true); $('fAmt').focus(); }
   if (b.dataset.x) { const id = b.dataset.x; if (await send(b, 'POST', `/spend/${id}/deleted`, { deleted: true }) === true) { gone = id; if (edit == id) form(); drawSpend(); $('undoB').focus(); } }
   if (b.id == 'undoB' && await send(b, 'POST', `/spend/${gone}/deleted`, { deleted: false }) === true) { gone = null; drawSpend(); }
 });
 on('bPrev', () => { shown = null; cur = add(cur, -1); drawBills(); }); on('bNext', () => { shown = null; cur = add(cur, 1); drawBills(); });
-on('bAdd', addItem); on('bGo', () => $('bTabs').scrollIntoView());
+on('bAdd', addItem); on('bGo', () => openForm('bills', true)); on('bClose', () => openForm('bills', false));
+on('sGo', () => openForm('spending', true)); on('fClose', () => openForm('spending', false));
+for (const x of ['input', 'change']) on('bForm', sumUp, x);
 let orderKey = uid();
 on('bForm', async e => {
   e.preventDefault();
   const rows = [...$('items').children].map(r => [...r.querySelectorAll('select,input')]);
-  const raw = { key: orderKey, who: $('bWho').value, tel: $('bTel').value, due: $('bDue').value, pay: $('bPay').value, items: rows.map(f => { const [g, v, q, p] = f.map(x => x.value); return { g, v, q, p }; }) };
+  const raw = { key: orderKey, who: $('bWho').value, tel: $('bTel').value, due: $('bDue').value, pay: $('bPay').value, items: typed() };
   const show = err => check([[$('bWho'), err.who], [$('bTel'), err.tel], ...rows.flatMap((f, i) => [[f[2], err.items[i].q], [f[3], err.items[i].p]]), [$('bDue'), err.due]], $('bErr'), err.none);
   if (!show(checkOrder(raw, today()).err)) return;
   const r = await send($('bSave'), 'POST', '/orders', raw);
   if (r !== true) { if (r?.err) show(r.err); return; }
   shown = Math.max(...S.bills.map(b => b.no)); tab = 'received'; orderKey = uid();
-  $('bWho').value = $('bTel').value = telWas = ''; $('bPay').value = ''; $('bDue').value = add(today(), 2); $('items').innerHTML = ''; addItem(); drawBills(); $('bill').scrollIntoView({ block: 'nearest' });
+  $('bWho').value = $('bTel').value = telWas = ''; $('bPay').value = ''; $('bDue').value = add(today(), 2); $('items').innerHTML = ''; pick($('bPay')); addItem(); openForm('bills', false); drawBills(); toBill();
 }, 'submit');
 // the box holds 10 numbers at most: an extra key does nothing, and a paste that is too long is refused, never cut short
 let telWas = '';
@@ -250,9 +276,11 @@ on('bTel', e => mark(e.target, telBad(e.target.value)), 'change');
 for (const f of ['bForm', 'form']) on(f, e => { if (e.target.matches('input')) mark(e.target, ''); }, 'input');
 on('items', e => { if (e.target.matches('select')) setItem(e.target.closest('.item')); }, 'change');
 on('bills', async e => {
-  const b = e.target, t = b.dataset, x = S.bills.find(x => x.no == $('bill').dataset.no);
-  if ('r' in t) b.parentNode.remove();
-  if (t.o) { shown = +t.o; drawBills(); $('bill').scrollIntoView({ block: 'nearest' }); }
+  const b = e.target.closest('button,a') || e.target, t = b.dataset, x = S.bills.find(x => x.no == $('bill').dataset.no);
+  if ('r' in t) { b.parentNode.remove(); sumUp(); }
+  if (b.matches('.less,.more')) { const q = b.parentNode.querySelector('input'); q.value = Math.min(9999, Math.max(1, (parseInt(q.value) || 0) + (b.matches('.more') ? 1 : -1))); q.dispatchEvent(new Event('input', { bubbles: true })); }
+  if ('z' in t) { shown = null; drawBills(); $('bTabs').scrollIntoView({ block: 'nearest' }); }
+  if (t.o) { shown = +t.o; drawBills(); toBill(); }
   if (t.t) { tab = t.t; shown = null; if (tab == 'collected') cur = today(); drawBills(); }
   if ('v' in t && await send(b, 'POST', `/orders/${x.no}/void`, { void: !x.void }) === true) { shown = x.no; drawBills(); }
   if ('m' in t) call('POST', `/orders/${x.no}/told`, {}, true).then(s => { shown = x.no; take(s); drawBills(); }, () => {});
