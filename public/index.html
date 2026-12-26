@@ -14,12 +14,14 @@
 <nav aria-label="Screens" hidden><a href="#bills"><svg class="ic" aria-hidden="true"><use href="#i-other"/></svg>Orders</a><a href="#daily"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg>Daily cash</a><a href="#spending"><svg class="ic" aria-hidden="true"><use href="#i-cash"/></svg>Spending</a><a href="#reports"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>Reports</a></nav><button id="dTog" role="switch" hidden>Use daily cash <i></i></button></div></header>
 <main class="in">
 <p id="wait">Opening Foldr…</p>
-<form id="login" novalidate hidden><h1>Log in</h1>
+<form id="login" class="wrap" novalidate hidden><div class="tag">
+ <p class="mark"><svg class="ic" aria-hidden="true"><use href="#i-shirt"/></svg>Foldr</p>
+ <h1>Log in</h1>
  <label for="lMail">Email<input id="lMail" type="email" autocomplete="username" autocapitalize="none"></label>
  <label for="lPass">Password<input id="lPass" type="password" autocomplete="current-password"></label>
  <p class="err" id="lErr" role="alert" hidden></p>
  <button class="go">Log in</button>
-</form>
+</div></form>
 <div id="bills" class="shut" hidden>
  <div class="top"><h1>Orders</h1></div>
  <div class="figs" id="bFigs"></div>
