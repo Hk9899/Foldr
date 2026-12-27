@@ -68,7 +68,7 @@ nav a[aria-current]{background:#fff;color:var(--blue)}
 #bDay{margin:16px 0 8px}#bDay h2{font-size:19px}
 li{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:16px 0;border-bottom:1.5px solid var(--line);align-items:center}
 li>b{font-size:19px;font-weight:650;line-height:1.2}li>b:nth-child(2){text-align:right}
-li small{overflow-wrap:anywhere}li .row{justify-content:end}li button{padding:4px 14px}
+li small,li>:first-child,.tag p,#cust td:first-child,#recs td{overflow-wrap:anywhere}li .row{justify-content:end}li button{padding:4px 14px}
 #bList li{position:relative}#bList li:has(button):active{background:var(--tint)}
 #bList .row button::after{content:'';position:absolute;inset:0}
 .kit{display:flex;flex-wrap:wrap;gap:2px 12px;grid-column:1/-1;font-weight:600;color:var(--blue)}.kit span{display:flex;align-items:center;gap:4px}
@@ -144,6 +144,7 @@ footer{border-top:1.5px solid var(--line);padding-block:20px 32px;font-size:16px
 @media(min-width:821px){#bClose,#fClose,.act .shutBill{display:none}.fields,form{max-width:560px}}
 @media(max-width:480px){
  /* report rows become small cards, so no amount is cut off on a phone */
+ .tag table,.tag tbody,.tag tfoot{display:block}.tag thead{display:none}.tag tr{display:grid;grid-template-columns:auto 1fr auto;border-bottom:1.5px solid var(--line)}.tag tfoot tr{grid-template-columns:auto 1fr;border:0}.tag tr>*{border:0}.tag tbody td:first-child{grid-column:1/-1;padding-bottom:0}.tag tbody td:nth-child(3){text-align:left;white-space:normal}.tag tbody td:nth-child(3)::before{content:'× '}.tag tfoot td:last-child{text-align:right}
  .scroll thead{display:none}.scroll table,.scroll tbody,.scroll tfoot{display:block}.scroll tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;padding:12px 0;border-bottom:1.5px solid var(--line)}.scroll td{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding:0;border:0}.scroll td:first-child{grid-column:1/-1;font-weight:700}.scroll td::before{color:var(--soft);font-weight:400}
  #cust td:nth-child(2)::before{content:'Orders'}
  #cust td:nth-child(3)::before{content:'Cash'}

@@ -33,6 +33,7 @@ There is no way yet to move records from the first to the second.
 
 ## Tests
 - `node test/one-phone.cjs` with Playwright uses the one-phone app in a phone-size browser.
+node test/shop-month.cjs   # twelve days in a shop, checked against its own sums
 - `TEST_DATABASE_URL=postgres://... npm test` with an empty database.
 - `DATABASE_URL=postgres://... node test/phone.cjs` with an empty database and Playwright. It uses the app in a phone-size browser.
 

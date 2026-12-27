@@ -92,7 +92,12 @@ public class Main extends Activity {
     }
   }
 
-  @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+  // an open form closes first; the screens answer "true" when they did that
+  @Override public void onBackPressed() {
+    web.evaluateJavascript("!!window.goBack && goBack()", new ValueCallback<String>() {
+      @Override public void onReceiveValue(String closed) { if ("true".equals(closed)) return; if (web.canGoBack()) web.goBack(); else Main.super.onBackPressed(); }
+    });
+  }
 
   /** What the screens may ask the phone to do. */
   class Phone {

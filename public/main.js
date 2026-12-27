@@ -93,7 +93,17 @@ on('out', async () => { if (await flush() === false) return; try { await call('P
 // ---- showing the screens ----
 let cur, mon, at, mode = 'month', edit = null, gone = null, shown = null, tab = 'received';
 const shownScreen = () => { const h = location.hash.slice(1); return SCREENS.includes(h) && (h != 'daily' || S.daily) ? h : 'bills'; };
+// the app stays open for days: what showed the old day moves to the new one, and a day picked by hand stays
+let now;
+function newDay() {
+  const t = today(), was = now; now = t; if (!was || was == t) return;
+  if (cur == was) cur = t; if (mon == addM(was, 0)) mon = addM(t, 0);
+  const [a, b] = range(mode, at); if (was >= a && was <= b) at = t;
+  if ($('bDue').value == add(was, 2)) $('bDue').value = add(t, 2);
+  if (!edit && !$('fAmt').value && $('fDate').value == was) $('fDate').value = t;
+}
 function draw() {
+  newDay();
   $('dTog').setAttribute('aria-checked', S.daily);
   document.querySelector('nav a[href="#daily"]').hidden = !S.daily;
   const v = shownScreen();
@@ -324,7 +334,9 @@ on('bills', async e => {
 });
 addEventListener('hashchange', () => { if (shownScreen() != 'spending') fromDaily = false; if (S) { draw(); scrollTo(0, 0); } });
 // other phones' orders, and new versions, show up when this phone is opened again, and every minute while open
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (Object.keys(pend).length) flush(); } else refresh(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (F.includes(document.activeElement.id)) document.activeElement.blur(); if (Object.keys(pend).length) flush(); } else refresh(); });
+// Android's back button closes an open form first, and keeps what is typed
+window.goBack = () => { const v = shownScreen(), open = (v == 'bills' || v == 'spending') && !$(v).classList.contains('shut'); if (open) v == 'bills' ? openForm(v, false) : shutSpend(); return open; };
 addEventListener('online', refresh); setInterval(refresh, 60000);
 
 // ---- home screen ----
