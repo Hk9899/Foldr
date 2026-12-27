@@ -130,10 +130,10 @@ public class Main extends Activity {
     for (int i = 0; i < days.size() - (KEEP - 1); i++) DocumentsContract.deleteDocument(getContentResolver(), old.get(days.get(i)));
   }
 
-  // an open form closes first; the screens answer "true" when they did that
+  // the screens go one step back and answer "true"; on the first screen the app closes
   @Override public void onBackPressed() {
     web.evaluateJavascript("!!window.goBack && goBack()", new ValueCallback<String>() {
-      @Override public void onReceiveValue(String closed) { if ("true".equals(closed)) return; if (web.canGoBack()) web.goBack(); else Main.super.onBackPressed(); }
+      @Override public void onReceiveValue(String closed) { if (!"true".equals(closed)) Main.super.onBackPressed(); }
     });
   }
 
