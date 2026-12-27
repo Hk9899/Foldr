@@ -15,6 +15,7 @@ test('worked example', () => {
   const r = report(S, '2026-03-01', '2026-03-31');
   A.deepEqual([r.cash, r.upi, r.sales, r.spend, r.left, r.salary, r.diff], [60000, 40000, 100000, 85000, 15000, 20000, -1000]);
   for (const k of ['cash', 'upi', 'spend']) A.equal(r.rows.reduce((t, x) => t + x[k], 0), r[k]);
+  const x = r.rows.find(x => x.d == '2026-03-10'); A.equal(x.expected, 145000); A.equal(x.count, 144000);
   const d = day(S, '2026-03-10'); A.equal(d.expected, 145000); A.equal(d.diff, -1000);
   A.equal(day(S, '2026-03-11').open, 144000); // this morning starts from the last count
   A.equal(day(S, '2026-03-11').diff, null);

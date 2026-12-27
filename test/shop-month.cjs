@@ -58,7 +58,9 @@ test('twelve days in the shop, over a week and a month end', async () => {
     await nav(p, 'daily'); await has(p, '#dTitle', 'Today');
     if (first) { await p.fill('#open', '500'); first = false; } else A.equal(await p.inputValue('#open'), (night / 100).toFixed(2), 'last night is filled in');
     const should = night + paid('Cash') - spent, diff = [0, 0, -500, 1000][rnd(4)]; await has(p, '#dShould', rs(should));
-    await p.fill('#count', String((should + diff) / 100)); await has(p, '#tag .big', diff ? rs(Math.abs(diff)) : 'All correct'); await has(p, '#dSaved', 'Saved.'); box[day] = diff; night = should + diff;
+    await p.fill('#count', String((should + diff) / 100)); await has(p, '#tag .big', diff ? rs(Math.abs(diff)) : 'All correct'); await has(p, '#dSaved', 'Saved.'); box[day] = diff; const was = night; night = should + diff;
+    // the same day stands in the report, with every amount of Daily cash
+    await nav(p, 'reports'); if (!i) await p.click('#rMonth'); const line = (await p.locator('#box tr').last().innerText()).replace(/\s+/g, ' '); for (const x of [rs(was), rs(paid('Cash')), rs(spent), rs(should), rs(night), diff ? rs(Math.abs(diff)) + (diff < 0 ? ' missing' : ' extra') : 'All correct']) A(line.includes(x), `${day}: ${x} is not in the report: ${line}`);
   }
   day = next(day, -1); const live = orders.filter(o => !o.void && o.paidOn);
   const check = async (a, z, title) => {
@@ -73,7 +75,7 @@ test('twelve days in the shop, over a week and a month end', async () => {
   await p.click('#rCsv'); await p.click('#safeSave'); await has(p, '#safeSaid', 'Backup saved'); const got = await p.evaluate(() => window.got), csv = got.find(x => /csv$/.test(x[0]))[2], bak = got.find(x => /backup/.test(x[0]));
   A(csv.includes('"Total","' + (live.filter(o => o.pay == 'Cash' && o.paidOn >= '2026-12-28' && o.paidOn <= '2027-01-03').reduce((t, o) => t + o.sum, 0) / 100).toFixed(2) + '"'));
   const n = await phone(day); await n.setInputFiles('#safeFile', { name: bak[0], mimeType: bak[1], buffer: Buffer.from(bak[2]) }); await has(n, '#safeText', orders.length + ' orders'); await Promise.all([n.waitForEvent('load'), n.click('#safeYes')]); await n.waitForSelector('#bGo:visible');
-  await nav(n, 'reports'); await nav(p, 'reports'); await p.click('#rMonth'); for (const s of ['#figs', '#sum', '#cust', '#rows']) A.equal(await n.innerText(s), await p.innerText(s), 'the same after bringing back ' + s);
+  await nav(n, 'reports'); await nav(p, 'reports'); await p.click('#rMonth'); for (const s of ['#figs', '#sum', '#cust', '#rows', '#box']) A.equal(await n.innerText(s), await p.innerText(s), 'the same after bringing back ' + s);
 });
 test('the app is left open over midnight', async () => {
   const p = await phone('2026-12-31'); await nav(p, 'daily'); await nav(p, 'bills'); await wake(p, '2027-01-01', 8);

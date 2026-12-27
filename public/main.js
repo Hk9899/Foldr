@@ -143,6 +143,7 @@ function form(x) {
   $('fTitle').textContent = $('fSave').textContent = x ? 'Save changes' : 'Add spending'; $('fCancel').hidden = !x; $('fErr').hidden = true; for (const i of ['fWho', 'fAmt', 'fDate']) mark($(i), ''); whoField(); pick($('fCat')); pick($('fFrom')); for (const i of ['fCat', 'fFrom']) mark($(i).nextElementSibling, '');
 }
 let rep;
+const boxSays = x => x.expected < 0 ? 'Please check' : x.diff == null ? 'Not counted' : x.diff == 0 ? 'All correct' : money(Math.abs(x.diff)) + (x.diff < 0 ? ' missing' : ' extra');
 function drawReport() {
   const [a, b] = range(mode, at), o = { day: 'numeric', month: 'short' };
   if (a < S.from) return older(a);
@@ -153,9 +154,11 @@ function drawReport() {
   $('figs').innerHTML = [['Total sales', r.sales], ['Total spending', r.spend], ['Money left after spending', r.left]].map(([k, v]) => `<div>${k}<strong>${money(v)}</strong></div>`).join('');
   $('bars').innerHTML = r.groups.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><b>${money(v)}</b><i style="width:${v / r.groups[0][1] * 100}%"></i></div>`).join('') || '<p>No spending in this period.</p>';
   $('cust').innerHTML = r.customers.map(c => `<tr><td>${esc(c.who)}<td>${c.n}<td>${money(c.Cash)}<td>${money(c.UPI)}<td>${money(c.Cash + c.UPI)}`).join('') || '<tr class="none"><td colspan="5">No sales in this period.';
-  $('dH').hidden = !S.daily;
+  $('rBox').hidden = !S.daily;
+  const td = (k, v, c = '') => `<td data-l="${k}" class="${c}">${v}`;
+  $('box').innerHTML = r.rows.filter(x => x.box).map(x => `<tr><td>${nice(x.d)}${td('In the morning', money(x.open))}${td('Customers paid', money(x.cash))}${td('Cash spent', money(x.drawer))}${td('Should be', x.expected < 0 ? '' : money(x.expected))}${td('Counted at night', x.count == null ? 'Not yet' : money(x.count))}${td('Result', boxSays(x), x.expected < 0 || x.diff ? 'neg' : '')}</tr>`).join('') || '<tr class="none"><td colspan="7">Nothing in Daily cash in this period.';
   $('sum').innerHTML = [['Cash sales', money(r.cash)], ['UPI sales', money(r.upi)], ['Salaries, all employees', money(r.salary)], ...(S.daily ? [['Cash missing or extra', signed(r.diff)]] : [])].map(([k, v]) => `<dt>${k}<dd>${v}`).join('');
-  const tr = (n, x) => `<tr><td>${n}<td>${money(x.cash)}<td>${money(x.upi)}<td>${money(x.spend)}<td class="${x.cash + x.upi < x.spend ? 'neg' : ''}">${money(x.cash + x.upi - x.spend)}${S.daily ? `<td class="${x.diff < 0 ? 'neg' : ''}">${signed(x.diff)}` : ''}</tr>`;
+  const tr = (n, x) => `<tr><td>${n}<td>${money(x.cash)}<td>${money(x.upi)}<td>${money(x.spend)}<td class="${x.cash + x.upi < x.spend ? 'neg' : ''}">${money(x.cash + x.upi - x.spend)}</tr>`;
   $('rows').innerHTML = r.rows.map(x => tr(nice(x.d), x)).join(''); $('foot').innerHTML = tr('Total', r);
 }
 // gives the person a file; inside the Android app the phone asks where to keep it. Answers ok, cancel or bad
@@ -179,7 +182,7 @@ on('rCsv', () => {
   // a leading ' stops a spreadsheet from running a name as a formula
   const cell = v => { v = String(v); if (/^[=+\-@\t\r]/.test(v) && !/^-?\d+\.\d\d$/.test(v)) v = "'" + v; return '"' + v.replaceAll('"', '""') + '"'; };
   const col = x => [n(x.cash), n(x.upi), n(x.spend), n(x.cash + x.upi - x.spend), ...(S.daily ? [n(x.diff)] : [])];
-  const l = [['Day', 'Cash', 'UPI', 'Spending', 'Left', ...(S.daily ? ['Cash missing or extra'] : [])], ...r.rows.map(x => [x.d, ...col(x)]), ['Total', ...col(r)], [], ['Customer', 'Orders', 'Cash', 'UPI', 'Total'], ...r.customers.map(c => [c.who, c.n, n(c.Cash), n(c.UPI), n(c.Cash + c.UPI)]), [], ['Spending', 'Amount'], ...r.groups.map(([k, v]) => [k, n(v)])];
+  const l = [['Day', 'Cash', 'UPI', 'Spending', 'Left', ...(S.daily ? ['Cash missing or extra'] : [])], ...r.rows.map(x => [x.d, ...col(x)]), ['Total', ...col(r)], [], ...(S.daily ? [['Daily cash', 'In the morning', 'Customers paid', 'Cash spent', 'Should be', 'Counted at night', 'Result'], ...r.rows.filter(x => x.box).map(x => [x.d, n(x.open), n(x.cash), n(x.drawer), n(x.expected), n(x.count), boxSays(x)]), []] : []), ['Customer', 'Orders', 'Cash', 'UPI', 'Total'], ...r.customers.map(c => [c.who, c.n, n(c.Cash), n(c.UPI), n(c.Cash + c.UPI)]), [], ['Spending', 'Amount'], ...r.groups.map(([k, v]) => [k, n(v)])];
   saveFile(`foldr-${a}-to-${b}.csv`, 'text/csv', '\ufeff' + l.map(x => x.map(cell).join(',')).join('\r\n')).then(r => r == 'bad' && say('The file was not saved. Please try again.'));
 });
 

@@ -167,13 +167,11 @@ footer{border-top:1.5px solid var(--line);padding-block:20px 32px;font-size:16px
  #rows td:nth-child(3)::before{content:'UPI'}
  #rows td:nth-child(4)::before{content:'Spent'}
  #rows td:nth-child(5)::before{content:'Left'}
- #rows td:nth-child(6)::before{content:'Missing or extra'}
  #foot td:nth-child(2)::before{content:'Cash'}
  #foot td:nth-child(3)::before{content:'UPI'}
  #foot td:nth-child(4)::before{content:'Spent'}
  #foot td:nth-child(5)::before{content:'Left'}
- #foot td:nth-child(6)::before{content:'Missing or extra'}
- #rows td:nth-child(6),#foot td:nth-child(6){grid-column:1/-1}
+ #box tr{grid-template-columns:1fr}#box td:last-child{font-weight:700}#box td[data-l]::before{content:attr(data-l)}
 }
 @media(prefers-reduced-motion:reduce){header button i::before{transition:none}}
 .paper{display:none}

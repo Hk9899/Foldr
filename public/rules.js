@@ -92,7 +92,7 @@ export function report(S, a, b) {
   const items = S.spend.filter(x => x.date >= a && x.date <= b), rows = [], customers = {}, groups = {};
   for (let d = a; d <= b; d = add(d, 1)) {
     const spend = sum(items.filter(x => x.date == d), x => x.amt);
-    if (S.days[d] || spend || S.bills.some(x => x.paidOn == d && !x.void)) { const r = day(S, d); rows.push({ d, cash: r.cash, upi: r.upi, spend, diff: r.diff }); }
+    if (S.days[d] || spend || S.bills.some(x => x.paidOn == d && !x.void)) { const r = day(S, d); rows.push({ d, ...r, spend, diff: r.expected < 0 ? null : r.diff, box: !!(S.days[d] || r.cash || r.drawer) }); }
   }
   // the same phone number is the same customer; without a phone, the same name is
   for (const x of S.bills) if (!x.void && x.paidOn >= a && x.paidOn <= b) {
