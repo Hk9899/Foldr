@@ -78,7 +78,7 @@ test('an order is changed until it is paid', async () => {
 test('the customer sees one bill, without the phone number', async () => {
   const s = await ok('GET', '/api/state'), keep = cookie; cookie = '';
   const r = await go('GET', '/b/' + s.bills[0].token), h = await r.text(); A.equal(r.status, 200);
-  A(h.includes('Meena &#60;b&#62;') && h.includes('₹60.00') && !h.includes('9876543210') && !h.includes('Order no. 2'));
+  A(h.includes('Meena &#60;b&#62;') && h.includes('₹60') && !h.includes('9876543210') && !h.includes('Order no. 2'));
   for (const t of ['1', 'x'.repeat(22)]) A.equal((await go('GET', '/b/' + t)).status, 404);
   cookie = keep;
 });

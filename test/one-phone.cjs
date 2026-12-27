@@ -16,17 +16,17 @@ const Q = '.item label:nth-of-type(3) input', P = '.item label:nth-of-type(4) in
     const [p, c] = await phone(); await p.waitForSelector('#bGo:visible'); A(await p.isHidden('#login')); A(await p.isHidden('#out'));
     await order(p, 'Meena', '3', '20'); await order(p, 'Arjun', '2', '40');
     A(!decodeURIComponent(await p.getAttribute('#bill a[href*="wa.me"]', 'href')).includes('See your bill'), 'no dead web link in the message');
-    await p.click('[data-s=ready]'); await p.click('[data-s=collected][data-p=Cash]'); await has(p, '#bFigs', '₹80.00');
+    await p.click('[data-s=ready]'); await p.click('[data-s=collected][data-p=Cash]'); await has(p, '#bFigs', '₹80');
     // petrol paid from the cash box is added in Daily cash and shows there
     await p.click('nav a[href="#daily"]'); await p.fill('#open', '1000'); await p.click('#dAdd'); await p.waitForSelector('#form:visible'); await p.fill('#fAmt', '500');
     A(await p.isVisible('nav')); await p.focus('#fAmt'); await p.setViewportSize({ width: 390, height: 430 }); await p.waitForFunction(() => document.body.classList.contains('kb')); A(await p.isHidden('nav')); await pic(p, '5-keypad'); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForSelector('nav:visible'); await pic(p, '6-petrol');
-    await p.click('#fSave'); await has(p, '#dSpent', 'Petrol'); await has(p, '#dOut', '₹500.00'); await has(p, '#tag', '₹580.00');
-    await p.fill('#open', '100'); await p.fill('#count', '1000'); await has(p, '#tag', 'the box had only ₹180.00'); A(!/extra|-₹/.test(await p.innerText('#tag')), 'no impossible amount'); await p.locator('#tag').scrollIntoViewIfNeeded(); await pic(p, '10-check'); await p.fill('#count', ''); await p.fill('#open', '1000'); await has(p, '#tag', '₹580.00'); await p.evaluate(() => scrollTo(0, 0)); await pic(p, '7-daily');
+    await p.click('#fSave'); await has(p, '#dSpent', 'Petrol'); await has(p, '#dOut', '₹500'); await has(p, '#tag', '₹580');
+    await p.fill('#open', '100'); await p.fill('#count', '1000'); await has(p, '#tag', 'the box had only ₹180'); A(!/extra|-₹/.test(await p.innerText('#tag')), 'no impossible amount'); await p.locator('#tag').scrollIntoViewIfNeeded(); await pic(p, '10-check'); await p.fill('#count', ''); await p.fill('#open', '1000'); await has(p, '#tag', '₹580'); await p.evaluate(() => scrollTo(0, 0)); await pic(p, '7-daily');
     await p.click('nav a[href="#spending"]'); await p.click('#sGo'); await p.fill('#fAmt', '20'); await p.click('#fSave'); await has(p, '#form', 'Choose where the money came from'); await pic(p, '8-choose'); await p.click('[data-k=bank]'); A(!(await p.innerText('#form')).includes('Choose where')); await p.click('#fSave'); await has(p, '#list', 'bank or UPI'); await p.click('nav a[href="#bills"]'); await p.click('#bGo'); await pic(p, '9-new-order'); await p.click('#bClose');
     // closed, no internet, opened again: everything is there and still saves
     await p.waitForFunction(() => navigator.serviceWorker.controller); await p.close(); down = true;
     let q = await c.newPage(); q.setDefaultTimeout(6000); q.on('pageerror', e => errs.push(e.message)); await q.addInitScript(() => { navigator.canShare = undefined; });
-    await q.goto(U); await has(q, '#bFigs', '₹80.00'); await has(q, '#msg', 'Save a backup'); await pic(q, '1-orders'); await q.click('#msg button');
+    await q.goto(U); await has(q, '#bFigs', '₹80'); await has(q, '#msg', 'Save a backup'); await pic(q, '1-orders'); await q.click('#msg button');
     await order(q, 'Offline', '1', '50'); await q.evaluate(() => document.fonts.ready); down = false;
     // a full phone says so, and keeps what was typed
     await q.evaluate(() => { const f = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function () { IDBObjectStore.prototype.put = f; throw new DOMException('full', 'QuotaExceededError'); }; });
@@ -36,7 +36,7 @@ const Q = '.item label:nth-of-type(3) input', P = '.item label:nth-of-type(4) in
     const [n] = await phone(); await n.waitForSelector('#bGo:visible'); await order(n, 'New phone', '1', '5');
     await n.setInputFiles('#safeFile', { name: 'x.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await has(n, '#safeSaid', 'not a Foldr backup');
     await n.setInputFiles('#safeFile', file); await has(n, '#safeText', '4 orders'); await n.locator('#safeYes').scrollIntoViewIfNeeded(); await pic(n, '3-bring-back');
-    await Promise.all([n.waitForEvent('load'), n.click('#safeYes')]); await has(n, '#bList', 'Full'); await has(n, '#bFigs', '₹80.00');
+    await Promise.all([n.waitForEvent('load'), n.click('#safeYes')]); await has(n, '#bList', 'Full'); await has(n, '#bFigs', '₹80');
     await Promise.all([n.waitForEvent('load'), n.click('#safeUndo')]); await has(n, '#bList', 'New phone'); A(!(await n.innerText('#bList')).includes('Meena'));
     await Promise.all([n.waitForEvent('load'), n.click('#safeUndo')]); await has(n, '#bList', 'Meena');
     // a new version arrives by itself, and records stay
@@ -48,7 +48,7 @@ const Q = '.item label:nth-of-type(3) input', P = '.item label:nth-of-type(4) in
     const ac = await b.newContext({ ...devices['Pixel 7'], viewport: { width: 390, height: 844 } }), a = await ac.newPage(); a.setDefaultTimeout(6000); a.on('pageerror', e => errs.push(e.message)); a.on('console', m => m.type() == 'error' && errs.push(m.text()));
     await a.addInitScript(() => { window.got = []; window.say = 'ok'; window.Phone = { save: (...x) => { got.push(x); setTimeout(() => phoneSaved(say)); }, copy: x => { got.push(['copy', x]); }, print: x => { got.push([x]); } }; });
     await a.goto(U); await a.waitForSelector('#bGo:visible'); A(await a.isHidden('#put')); A.equal(await a.evaluate(() => navigator.serviceWorker.getRegistrations().then(l => l.length)), 0);
-    await order(a, 'Divya', '2', '30'); await a.click('#bill [data-c]'); await has(a, '#bill [data-c]', 'Copied');
+    await order(a, 'Divya', '2', '30'); await a.click('#bill [data-more]'); await a.click('#bill [data-c]'); await has(a, '#bill [data-c]', 'Copied');
     await a.evaluate(() => window.say = 'cancel'); await a.click('#safeSave'); await has(a, '#safeWhen', 'No backup yet');
     await a.evaluate(() => window.say = 'ok'); await a.click('#safeSave'); await has(a, '#safeWhen', 'today'); await has(a, '#safeSaid', 'Backup saved');
     await a.click('nav a[href="#reports"]'); await a.click('#rCsv'); await a.click('#rPrint');

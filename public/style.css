@@ -57,6 +57,10 @@ nav a[aria-current]{background:#fff;color:var(--blue)}
 .top{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding-block:14px 24px;margin-bottom:28px}
 .top:has(+.figs){margin-bottom:0;padding-bottom:12px}
 .top .row button{background:#ffffff26;color:#fff}.top .row button[aria-pressed=true]{background:#fff;color:var(--blue)}
+/* one step back or forward: a day, a month or a week */
+.step{display:flex;flex-wrap:nowrap;gap:14px;align-items:center;justify-content:space-between}.step h1{text-align:center;font-size:28px}.step h1 small{display:block;color:#fff;font-size:17px;line-height:1.3;letter-spacing:0;margin-top:2px}
+.step button{width:52px;padding:0;display:grid;place-items:center;flex:none;background:#ffffff26;color:#fff}
+#reports .top{display:grid;justify-content:stretch}.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--deep)}.seg button{background:none;color:#fff;border-radius:10px;min-height:44px;padding:6px}.seg [aria-pressed=true]{background:#fff;color:var(--blue)}
 .figs{margin-top:-1px;display:flex;flex-wrap:wrap;gap:12px 40px;padding-bottom:26px;margin-bottom:28px;font-weight:500}
 .figs strong{display:block;font-size:clamp(28px,4vw,40px);line-height:1.05;font-weight:750;letter-spacing:-.01em}
 
@@ -68,13 +72,24 @@ nav a[aria-current]{background:#fff;color:var(--blue)}
 #bTabs button[aria-pressed=true]{background:var(--deep);color:#fff}
 #bDay{margin:16px 0 8px}#bDay h2{font-size:19px}
 li{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:16px 0;border-bottom:1.5px solid var(--line);align-items:center}
-li>b{font-size:19px;font-weight:650;line-height:1.2}li>b:nth-child(2){text-align:right}
+li>b{font-size:19px;font-weight:650;line-height:1.2}#bList li>b:nth-child(2){text-align:right}
 li small,li>:first-child,.tag p,#cust td:first-child,#recs td{overflow-wrap:anywhere}li .row{justify-content:end}li button{padding:4px 14px}
 #bList li{position:relative}#bList li:has(button):active{background:var(--tint)}
-#bList .row button::after{content:'';position:absolute;inset:0}
+#bList [data-o]::after{content:'';position:absolute;inset:0}
+#bList .kit,#bList li>small{grid-column:1}#bList li>.row{grid-column:2;grid-row:2/4;flex-wrap:nowrap}
+#bList .rdy{position:relative;z-index:1;background:var(--ok);color:#fff}
+#bList .group{display:block;padding:24px 0 8px;border-bottom:3px solid var(--ink)}#bList .group:first-child{padding-top:12px}.group h2{margin:0;font-size:19px}#bList .group.neg{border-color:var(--bad)}
+.right{color:var(--ok);font-weight:600}
+#list li:has(b){grid-template-columns:48px 1fr auto}#list li>.ic{grid-row:1/3;width:48px;height:48px;padding:10px;border-radius:12px;background:var(--tint);color:var(--blue)}#list li>b:nth-of-type(2){text-align:right}#list li>small{grid-column:2}
 .kit{display:flex;flex-wrap:wrap;gap:2px 12px;grid-column:1/-1;font-weight:600;color:var(--blue)}.kit span{display:flex;align-items:center;gap:4px}
 .late{color:#fff;background:var(--bad);font-weight:600;padding:2px 8px;border-radius:6px;white-space:nowrap}
 .void{text-decoration:line-through;opacity:.6}
+
+/* the day the clothes are ready */
+.when{display:grid;gap:8px}.when b{font-weight:600}#bDays{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#bDays button{padding:8px 2px;min-height:60px;font-size:15px;line-height:1.2;background:#fff;border-color:var(--line)}#bDays small{display:block}
+#bDays [aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}#bDays [aria-pressed=true] small{color:#fff}
+@media(max-width:370px){#bDays{grid-template-columns:1fr 1fr}}
 
 /* one line of clothes in a new order */
 .item{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;margin-bottom:12px;padding:14px;background:var(--tint);border-radius:16px}
@@ -107,11 +122,10 @@ body:has(#login:not([hidden])){background:var(--blue)}body:has(#login:not([hidde
 .steps .on{color:var(--ink);font-weight:600}.steps .on::before{background:var(--ok);border-color:var(--ok)}.steps .on+.on::after{background:var(--ok)}
 .act{margin-top:16px;align-items:stretch}.act a,.act button{flex:1 1 40%;display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;background:#ffffff26;color:#fff;border:0;border-radius:12px;min-height:50px;padding:10px 12px;font-weight:600;line-height:1.2;text-decoration:none}
 .act .main{flex-basis:100%;background:var(--gold);color:var(--ink);min-height:58px;font-size:19px;font-weight:700}.act .pay{background:#fff;color:var(--ink)}
-.act p{flex-basis:100%;color:#fff;margin:0}
+.act p{flex-basis:100%;color:#fff;margin:0}.act .rest{flex-basis:100%;align-items:stretch}.act [data-z]{flex-basis:100%}
+.wrap .x{position:absolute;top:2px;right:2px;width:48px;padding:0;display:grid;place-items:center;background:none;color:#fff}
 
 /* daily cash reads down the page like a sum on paper, then asks for the count */
-#daily .top{flex-wrap:nowrap}#daily h1{text-align:center;font-size:28px}#daily h1 small{display:block;color:#fff;font-size:17px;line-height:1.3;letter-spacing:0;margin-top:2px}
-#daily .top button{width:52px;padding:0;display:grid;place-items:center;flex:none;background:#ffffff26;color:#fff}
 .sum2>*{display:grid!important;grid-template-columns:28px 1fr auto;gap:4px 12px!important;align-items:center;align-content:center!important;padding:14px 0;border-bottom:1.5px solid var(--line);font-weight:600}
 .sum2>:first-child{grid-template-columns:1fr 124px;padding-top:0}.sum2 small{display:block}
 .sum2 b{font-size:19px;font-weight:700}.sum2 input{text-align:right;font-weight:700;font-size:19px}
@@ -124,7 +138,14 @@ body:has(#login:not([hidden])){background:var(--blue)}body:has(#login:not([hidde
 #dRes p{margin:0}#dRes .big{font-size:30px;font-weight:800;line-height:1.1;margin-bottom:4px;color:var(--ok)}#dRes .short{color:var(--bad)}
 
 /* reports and lists */
-main section+section,.two+section{margin-top:36px}.two>section+section{margin-top:0!important}.neg{color:var(--bad)}
+main section+section,.two+section{margin-top:36px}.save{margin-bottom:28px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}.head h2{margin:0}
+button.day{all:unset;cursor:pointer}
+/* one column for each day; the chosen day is the dark one */
+#rDays{margin-bottom:36px}#rDays h2{margin-bottom:4px}#rSays{margin:0 0 12px}
+#cols{display:flex;height:170px;border-bottom:0}#cols button{all:unset;cursor:pointer;flex:1;display:grid;grid-template-rows:1fr 26px;align-items:end;justify-items:center;min-width:0}
+#cols i{width:calc(100% - 2px);max-width:36px;min-height:2px;border-radius:4px 4px 0 0;background:#7f8ce6}#cols .on i{background:var(--blue)}#cols span{font-size:15px;line-height:26px;color:var(--soft);white-space:nowrap;width:0;display:flex;justify-content:center;align-self:start}#cols .on span{color:var(--ink);font-weight:600}
+.two>section+section{margin-top:0!important}.neg{color:var(--bad)}
 .bar{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin-bottom:14px;font-weight:500}
 .bar i{grid-column:1/-1;height:14px;border-radius:4px;background:var(--blue)}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}
@@ -152,9 +173,11 @@ footer{border-top:1.5px solid var(--line);padding-block:20px 32px;font-size:16px
  #bills:not(.shut)>.two,#spending:not(.shut)>.two{padding-top:24px}
  .kb nav{display:none}body.kb #msg{bottom:12px}
  .auto{display:none}
+ .fold:not(.open)>.scroll{display:none}.head{border-top:1.5px solid var(--line);padding-top:16px}main .fold+.fold{margin-top:20px}
+ .save button{flex:1}
  .new{margin-bottom:20px}.figs{margin-bottom:20px;padding-bottom:22px}
 }
-@media(min-width:821px){#bills:not(.ed) #bClose,#fClose,.act .shutBill{display:none}.fields,form{max-width:560px}}
+@media(min-width:821px){.step{justify-content:start}.step h1{min-width:260px}#reports .top{display:flex;justify-content:start;gap:24px}.seg{width:260px}#bills:not(.ed) #bClose,#fClose,.act .shutBill{display:none}.fields,form{max-width:560px}}
 @media(max-width:480px){
  /* report rows become small cards, so no amount is cut off on a phone */
  .tag table,.tag tbody,.tag tfoot{display:block}.tag thead{display:none}.tag tr{display:grid;grid-template-columns:auto 1fr auto;border-bottom:1.5px solid var(--line)}.tag tfoot tr{grid-template-columns:auto 1fr;border:0}.tag tr>*{border:0}.tag tbody td:first-child{grid-column:1/-1;padding-bottom:0}.tag tbody td:nth-child(3){text-align:left;white-space:normal}.tag tbody td:nth-child(3)::before{content:'× '}.tag tfoot td:last-child{text-align:right}
@@ -171,16 +194,20 @@ footer{border-top:1.5px solid var(--line);padding-block:20px 32px;font-size:16px
  #foot td:nth-child(3)::before{content:'UPI'}
  #foot td:nth-child(4)::before{content:'Spent'}
  #foot td:nth-child(5)::before{content:'Left'}
- #box tr{grid-template-columns:1fr}#box td:last-child{font-weight:700}#box td[data-l]::before{content:attr(data-l)}
+ #box tr{grid-template-columns:1fr}#box td:last-child{font-weight:700}#box .right{color:var(--ok)}#box td[data-l]::before{content:attr(data-l)}
+ /* a closed line is only the name and the result */
+ .scroll tr:has(.day){position:relative;padding:2px 30px 2px 0}.scroll .open:has(.day){padding-bottom:12px}.scroll .day{display:flex;align-items:center;min-height:44px}.scroll .day::before{content:'';position:absolute;inset:0}.day:focus-visible::before{outline:3px solid var(--blue);outline-offset:-2px;border-radius:8px}
+ .scroll .day::after{content:'';position:absolute;right:8px;top:18px;width:8px;height:8px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg)}.scroll .open .day::after{top:23px;transform:rotate(225deg)}
+ #reports .scroll tr:has(.day):not(.open){grid-template-columns:1fr auto;align-items:center}.scroll tr:has(.day):not(.open)>td{grid-column:auto}.scroll tr:has(.day):not(.open)>:not(:first-child,:last-child){display:none}.scroll tr:has(.day):not(.open)>:last-child::before{display:none}
 }
 @media(prefers-reduced-motion:reduce){header button i::before{transition:none}}
 .paper{display:none}
 @media print{
  @page{size:A4;margin:12mm}
- body{font-size:13px;background:#fff}header,footer,#msg,button{display:none!important}main{padding:0;max-width:none}.paper{display:block;font-size:15px}
- .top,.figs{color:#000;background:none;margin-inline:0;padding-inline:0}.top{padding-block:0 8px}.figs strong{font-size:22px}.bar{margin-bottom:6px}.bar i{height:8px;print-color-adjust:exact}
+ body{font-size:13px;background:#fff}header,footer,#msg,button:not(.day),#rDays{display:none!important}main{padding:0;max-width:none}.paper{display:block;font-size:15px}
+ .top,.figs,.seg{color:#000;background:none;margin-inline:0;padding-inline:0}.top{padding-block:0 8px}.figs strong{font-size:22px}.bar{margin-bottom:6px}.bar i{height:8px;print-color-adjust:exact}
  tfoot{display:table-row-group}
  .two{display:block}.two>section+section,main section+section,.two+section{margin-top:20px!important}h2{font-size:17px;break-after:avoid}#recs h2{margin-top:24px}
- th,td{padding:5px 6px;font-size:12px;border-bottom:1px solid #ccc;vertical-align:top}tr{break-inside:avoid}.scroll{overflow:visible}#recs table{font-size:12px}
+ th,td{padding:5px 6px;font-size:12px;border-bottom:1px solid #ccc;vertical-align:top}tr{break-inside:avoid}.scroll{overflow:visible;display:block!important}.head{border:0;padding:0}#recs table{font-size:12px}
  #recs td,#recs th{text-align:left;white-space:normal}#recs td:nth-child(5),#recs th:nth-child(5){text-align:right;white-space:nowrap}#recs td:first-child{white-space:nowrap}
 }

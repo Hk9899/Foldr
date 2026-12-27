@@ -31,7 +31,9 @@ export const parse = v => {
   return +a * 100 + +b.padEnd(2, '0');
 };
 export const plain = c => c == null ? '' : (c / 100).toFixed(2);
-export const money = c => (c / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
+// what stands in a box to type in, and on the screen: paise only when there are some
+export const short = c => plain(c).replace('.00', '');
+export const money = c => (c / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: c % 100 ? 2 : 0 });
 export const sum = (a, f) => a.reduce((t, x) => t + (f(x) || 0), 0);
 export const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
 

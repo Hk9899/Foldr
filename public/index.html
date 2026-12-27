@@ -31,7 +31,7 @@
    <label for="bTel">Phone (optional) <small>10 numbers. Used for the ready message</small><input id="bTel" type="tel" inputmode="numeric" placeholder="9876543210" autocomplete="off"></label>
    <label for="bWho">Customer name<input id="bWho" maxlength="60" autocomplete="off"></label>
    <fieldset><legend>Clothes</legend><div id="items"></div><button type="button" id="bAdd">Add more clothes</button></fieldset>
-   <label for="bDue">Ready on<input id="bDue" type="date"></label>
+   <div class="when"><b id="bDueT">Ready on</b><div id="bDays" role="group" aria-labelledby="bDueT"></div><label for="bDue"><small>Or choose another day</small><input id="bDue" type="date"></label></div>
    <label for="bPay">Payment<select id="bPay" data-pick><option value="">Pays when collecting<option value="Cash">Paid now, cash<option value="UPI">Paid now, UPI</select></label>
    <p class="err" id="bErr" role="alert" hidden></p>
    <button class="go" id="bSave">Save order</button>
@@ -43,7 +43,7 @@
  </div>
 </div>
 <div id="daily" hidden>
- <div class="top"><button id="dPrev" aria-label="Previous day"><svg class="ic" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h1 id="dTitle"></h1><button id="dNext" aria-label="Next day"><svg class="ic" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
+ <div class="top step"><button id="dPrev" aria-label="Previous day"><svg class="ic" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h1 id="dTitle"></h1><button id="dNext" aria-label="Next day"><svg class="ic" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
  <div class="two" id="tag">
   <div class="fields">
    <div class="sum2">
@@ -62,7 +62,7 @@
  </div>
 </div>
 <div id="spending" class="shut" hidden>
- <div class="top"><h1 id="sTitle"></h1><div class="row"><button id="sPrev">Previous month</button><button id="sNext">Next month</button></div></div>
+ <div class="top step"><button id="sPrev" aria-label="Previous month"><svg class="ic" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h1 id="sTitle"></h1><button id="sNext" aria-label="Next month"><svg class="ic" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
  <button class="new phone" id="sGo"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Add spending</button>
  <div class="two">
   <form id="form" novalidate><h2 id="fTitle">Add spending</h2>
@@ -80,12 +80,14 @@
 </div>
 <div id="reports" hidden>
  <p class="paper"><b>Foldr</b>, shop records</p>
- <div class="top"><h1 id="rTitle"></h1><div class="row"><button id="rWeek">Weekly</button><button id="rMonth">Monthly</button><button id="rPrev">Previous</button><button id="rNext">Next</button><button id="rPrint">Save as PDF</button><button id="rCsv">Save for Excel</button></div></div>
+ <div class="top"><div class="seg"><button id="rWeek">Weekly</button><button id="rMonth">Monthly</button></div><div class="step"><button id="rPrev" aria-label="Previous"><svg class="ic" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h1 id="rTitle"></h1><button id="rNext" aria-label="Next"><svg class="ic" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div></div>
  <div class="figs" id="figs"></div>
+ <div class="row save"><button id="rPrint">Save as PDF</button><button id="rCsv">Save for Excel</button></div>
+ <section id="rDays"><h2>Sales each day</h2><p id="rSays" role="status"></p><div id="cols" aria-hidden="true"></div></section>
  <div class="two"><section><h2>Where the money went</h2><div id="bars"></div></section><section><h2>Details</h2><dl class="sum" id="sum"></dl></section></div>
- <section id="rBox"><h2>Daily cash</h2><div class="scroll"><table><thead><tr><th>Day<th>In the morning<th>Customers paid<th>Cash spent<th>Should be<th>Counted at night<th>Result</thead><tbody id="box"></tbody></table></div></section>
- <section><h2>Sales by customer</h2><div class="scroll"><table><thead><tr><th>Customer<th>Orders<th>Cash<th>UPI<th>Total</thead><tbody id="cust"></tbody></table></div></section>
- <section><h2>Day by day</h2><div class="scroll"><table><thead><tr><th>Day<th>Cash<th>UPI<th>Spending<th>Left</thead><tbody id="rows"></tbody><tfoot id="foot"></tfoot></table></div></section>
+ <section id="rBox" class="fold open"><div class="head"><h2>Daily cash</h2><button class="phone" data-fold aria-expanded="true">Hide</button></div><div class="scroll"><table><thead><tr><th>Day<th>In the morning<th>Customers paid<th>Cash spent<th>Should be<th>Counted at night<th>Result</thead><tbody id="box"></tbody></table></div></section>
+ <section class="fold"><div class="head"><h2>Sales by customer</h2><button class="phone" data-fold aria-expanded="false">Show</button></div><div class="scroll"><table><thead><tr><th>Customer<th>Orders<th>Cash<th>UPI<th>Total</thead><tbody id="cust"></tbody></table></div></section>
+ <section class="fold"><div class="head"><h2>Day by day</h2><button class="phone" data-fold aria-expanded="false">Show</button></div><div class="scroll"><table><thead><tr><th>Day<th>Cash<th>UPI<th>Spending<th>Left</thead><tbody id="rows"></tbody><tfoot id="foot"></tfoot></table></div></section>
  <div class="paper" id="recs"></div>
 </div>
 </main>

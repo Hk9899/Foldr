@@ -28,36 +28,36 @@ const env = { ...process.env, PORT, APP_URL: U, BETTER_AUTH_SECRET: 'x'.repeat(4
     const fill = async (p, who, q, price) => { if (await p.isHidden('#bForm')) await p.click('#bGo'); await p.fill('#bWho', who); await p.fill('#bTel', '9876543210'); await p.fill(Q, q); if (price) await p.fill(P, price); };
     // picture buttons, the plus and minus, and the total on the save button
     await p.click('.item [data-k=Saree]'); await p.click('.item [data-k=Wash]'); A.deepEqual(await p.$$eval('.item select', a => a.map(x => x.value)), ['Saree', 'Wash']);
-    await p.click('.item [data-k="Clothes by kg"]'); await p.fill(Q, '2,5'); await p.fill(P, '80'); A.equal(await p.innerText('#bSave'), 'Save order, ₹200.00'); A(await p.isHidden('.more'));
+    await p.click('.item [data-k="Clothes by kg"]'); await p.fill(Q, '2,5'); await p.fill(P, '80'); A.equal(await p.innerText('#bSave'), 'Save order, ₹200'); A(await p.isHidden('.more'));
     await p.click('.item [data-k=Shirt]'); await p.click('.item [data-k=Iron]'); await p.fill(Q, ''); for (const x of ['more', 'more', 'less', 'less']) await p.click('.' + x); A.equal(await p.inputValue(Q), '1');
     // no internet: nothing is lost, and the retry makes one order
     await fill(p, 'Meena & <b>', '3', '20'); await c.setOffline(true); await p.click('#bSave'); await has(p, '#msg', 'No internet'); A.equal(await p.inputValue('#bWho'), 'Meena & <b>'); await pic(p, '9-no-internet');
     await c.setOffline(false); await p.click('#bSave'); await has(p, '#bill', 'Order no. 1'); A(await p.isHidden('#msg'));
     // the answer gets lost after saving: trying again still makes one order
-    await fill(p, 'Ravi', '2'); A.equal(await p.inputValue(P), '20.00', 'last price comes back');
+    await fill(p, 'Ravi', '2'); A.equal(await p.inputValue(P), '20', 'last price comes back');
     let lost = true; await p.route('**/api/orders?*', async r => { if (lost) { lost = false; await r.fetch(); await r.abort(); } else await r.continue(); });
     await p.click('#bSave'); await has(p, '#msg', 'No internet'); await p.click('#bSave'); await has(p, '#bill', 'Order no. 2'); A(/2\s*Not ready/.test(await p.innerText('#bTabs')));
     await p.click('[data-o="1"]'); await has(p, '#bill', 'Meena & <b>'); await pic(p, '3-order');
     // a second phone sees the change
     const [p2] = await phone(); await login(p2); A(/2\s*Not ready/.test(await p2.innerText('#bTabs')));
     await p.click('[data-s=ready]'); await has(p, '#bill', 'Tell customer');
-    let h = await p.getAttribute('#bill a.main', 'href'); A(h.startsWith('https://wa.me/919876543210?') && decodeURIComponent(h).includes('Order no. 1') && decodeURIComponent(h).includes('₹60.00'));
+    let h = await p.getAttribute('#bill a.main', 'href'); A(h.startsWith('https://wa.me/919876543210?') && decodeURIComponent(h).includes('Order no. 1') && decodeURIComponent(h).includes('₹60'));
     await p2.click('[data-o="1"]'); await p2.click('[data-s=ready]'); await has(p2, '#msg', 'another phone'); await has(p2, '#bill', 'Tell customer');
-    await p.click('[data-p=Cash]'); await has(p, '#bill', 'Paid by Cash'); await has(p, '#bFigs', '₹60.00'); await has(p, '#bDayT', 'cash ₹60.00');
+    await p.click('[data-p=Cash]'); await has(p, '#bill', 'Paid by Cash'); await has(p, '#bFigs', '₹60'); await has(p, '#bDayT', 'cash ₹60');
     h = decodeURIComponent(await p.getAttribute('#bill .act a', 'href')); const link = h.match(/http\S+\/b\/\S+/)[0];
     const [p3] = await phone(); await p3.goto(link); A((await p3.innerText('main')).includes('Paid by Cash')); A(!(await p3.innerText('main')).includes('9876543210')); await pic(p3, '8-customer-bill');
     // spending
     await nav(p, 'spending'); await p.click('#sGo'); await p.click('#fSave'); A.equal(await p.locator('#form [aria-invalid=true]').count(), 2);
-    await p.fill('#fAmt', '15'); await p.click('[data-k=Supplies]'); await p.click('[data-k=drawer]'); await pic(p, '5-add-spending'); await p.click('#fSave'); await has(p, '#sTitle', '₹15.00'); await pic(p, '5-spending');
+    await p.fill('#fAmt', '15'); await p.click('[data-k=Supplies]'); await p.click('[data-k=drawer]'); await pic(p, '5-add-spending'); await p.click('#fSave'); await has(p, '#sTitle', '₹15'); await pic(p, '5-spending');
     await p.click('[data-x]'); await has(p, '#undo', 'Undo'); await p.click('#undoB'); await has(p, '#list', 'Supplies');
-    await p.click('[data-e]'); await p.fill('#fAmt', '25'); await p.click('#fSave'); await has(p, '#sTitle', '₹25.00');
+    await p.click('[data-e]'); await p.fill('#fAmt', '25'); await p.click('#fSave'); await has(p, '#sTitle', '₹25');
     // daily cash saves by itself, also when leaving at once
-    await nav(p, 'daily'); await p.fill('#open', '1000'); await p.fill('#count', '1025'); await has(p, '#tag', '₹10.00 missing'); await has(p, '#dSaved', 'Saved.'); await p.fill('#count', '1035'); await nav(p, 'reports'); await p.waitForTimeout(900);
-    await p.reload(); await has(p, '#sum', 'Cash missing or extra'); await nav(p, 'daily'); A.equal(await p.inputValue('#count'), '1035.00'); await has(p, '#tag', 'All correct'); await pic(p, '4-daily-cash');
+    await nav(p, 'daily'); await p.fill('#open', '1000'); await p.fill('#count', '1025'); await has(p, '#tag', '₹10 missing'); await has(p, '#dSaved', 'Saved.'); await p.fill('#count', '1035'); await nav(p, 'reports'); await p.waitForTimeout(900);
+    await p.reload(); await has(p, '#sum', 'Cash missing or extra'); await nav(p, 'daily'); A.equal(await p.inputValue('#count'), '1035'); await has(p, '#tag', 'All correct'); await pic(p, '4-daily-cash');
     await p.fill('#count', 'abc'); A(await p.isVisible('#dErr')); await p.fill('#count', '1035'); await has(p, '#dSaved', 'Saved.');
     await p.click('#dTog'); await p.waitForSelector('#bills:visible'); A(await p.isHidden('nav a[href="#daily"]')); await p.click('#dTog'); await p.waitForSelector('nav a[href="#daily"]:visible');
     // reports, older months, and the file
-    await nav(p, 'reports'); const f = await p.innerText('#figs'); A(f.includes('₹60.00') && f.includes('₹25.00') && f.includes('₹35.00'), f); await pic(p, '6-reports');
+    await nav(p, 'reports'); const f = await p.innerText('#figs'); A(f.includes('₹60') && f.includes('₹25') && f.includes('₹35'), f); await pic(p, '6-reports');
     const [d] = await Promise.all([p.waitForEvent('download'), p.click('#rCsv')]); const csv = require('fs').readFileSync(await d.path(), 'utf8'); A(csv.includes('"Total","60.00","0.00","25.00","35.00","0.00"') && csv.includes('"Meena & <b>","1","60.00"'), csv);
     const title = await p.innerText('#rTitle'); for (let i = 0; i < 4; i++) { const t = await p.innerText('#rTitle'); await p.click('#rPrev'); await p.waitForFunction(t => document.querySelector('#rTitle').innerText != t, t); } for (let i = 0; i < 4; i++) await p.click('#rNext'); A.equal(await p.innerText('#rTitle'), title);
     // a new version loads by itself, but never while something is half typed

@@ -1,4 +1,4 @@
-import { add, addM, amount, billTable, billText, checkOrder, checkSpend, day, esc, find, fmt, isKg, ITEMS, label, money, nice, paid, parse, plain, qty, range, readyText, report, SERVICES, signed, sum, telBad, todayIn, total, wa, WHO } from './rules.js';
+import { add, addM, amount, billTable, billText, checkOrder, checkSpend, day, esc, find, fmt, isKg, ITEMS, label, money, nice, paid, parse, plain, qty, range, readyText, report, SERVICES, short, signed, sum, telBad, todayIn, total, wa, WHO } from './rules.js';
 
 const $ = i => document.getElementById(i), on = (i, f, e = 'click') => $(i).addEventListener(e, f);
 const SCREENS = ['bills', 'daily', 'spending', 'reports'], F = ['open', 'count'];
@@ -6,7 +6,7 @@ let S, version, busy = false;
 const today = () => todayIn(S.tz), uid = () => crypto.randomUUID();
 
 // ---- choices as pictures ----
-const PIC = { Shirt: 'shirt', Pant: 'pant', Saree: 'saree', Chudi: 'chudi', 'Clothes by kg': 'kg', Other: 'other', Iron: 'iron', 'Wash and iron': 'both', Wash: 'wash', Rent: 'shop', Salary: 'person', Supplies: 'soap', Petrol: 'petrol', Tea: 'tea', Electricity: 'bolt', Water: 'water', '': 'later', Cash: 'cash', UPI: 'upi', bank: 'bank', drawer: 'box' };
+const PIC = { Shirt: 'shirt', Pant: 'pant', Saree: 'saree', Chudi: 'chudi', 'Clothes by kg': 'kg', Other: 'other', Iron: 'iron', 'Wash and iron': 'both', Wash: 'wash', Rent: 'shop', Salary: 'person', Supplies: 'soap', Petrol: 'petrol', Tea: 'tea', Electricity: 'bolt', 'Electricity and water': 'bolt', Water: 'water', '': 'later', Cash: 'cash', UPI: 'upi', bank: 'bank', drawer: 'box' };
 const SAY = { 'Clothes by kg': 'By kg', '': 'Pays later', Cash: 'Paid cash', UPI: 'Paid UPI' };
 const ic = k => `<svg class="ic" aria-hidden="true"><use href="#i-${k}"/></svg>`;
 // draws picture buttons for a list; the list keeps the value, so everything else works the same
@@ -123,7 +123,7 @@ function drawDaily() {
   $('dTitle').innerHTML = cur == today() ? `Today<small>${fmt(cur, { weekday: 'long', day: 'numeric', month: 'long' })}</small>` : `${fmt(cur, { weekday: 'long' })}<small>${fmt(cur, { day: 'numeric', month: 'long', year: 'numeric' })}</small>`;
   $('dNext').disabled = cur >= today(); const r = day(S, cur);
   $('dHint').textContent = Object.keys(S.days).some(k => k < cur && S.days[k].count != null) ? "Filled in from the last count. Change it if you took money out." : 'Count it before the first customer.';
-  for (const f of F) { $(f).value = plain(r[f]); $(f).removeAttribute('aria-invalid'); }
+  for (const f of F) { $(f).value = short(r[f]); $(f).removeAttribute('aria-invalid'); }
   const l = S.spend.filter(x => x.date == cur && x.from == 'drawer');
   $('dSpent').innerHTML = l.map(x => `<li><span>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}${x.note ? '. ' + esc(x.note) : ''}</span><b>${money(x.amt)}</b></li>`).join('');
   $('dErr').hidden = true; drawTag();
@@ -131,35 +131,44 @@ function drawDaily() {
 function drawSpend() {
   if (mon < S.from) return older(mon);
   const l = S.spend.filter(x => x.date.slice(0, 7) == mon.slice(0, 7)).sort((a, b) => b.date.localeCompare(a.date));
-  $('sTitle').textContent = money(sum(l, x => x.amt)) + ' spent in ' + fmt(mon, { month: 'long', year: 'numeric' });
+  $('sTitle').innerHTML = `${money(sum(l, x => x.amt))}<small>spent in ${fmt(mon, { month: 'long', year: 'numeric' })}</small>`;
   $('sNext').disabled = addM(mon, 1) > today();
-  $('list').innerHTML = l.map(x => `<li><b>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}</b><b>${money(x.amt)}</b><small>${fmt(x.date, { day: 'numeric', month: 'short' })}, ${x.from == 'bank' ? 'bank or UPI' : 'cash box'}${x.note ? '. ' + esc(x.note) : ''}</small><span class="row"><button data-e="${x.id}" aria-label="Edit ${esc(x.cat + ' ' + x.who)}">Edit</button><button data-x="${x.id}" aria-label="Delete ${esc(x.cat + ' ' + x.who)}">Delete</button></span></li>`).join('') || '<li>No spending recorded this month.</li>';
+  $('list').innerHTML = l.map(x => `<li>${ic(PIC[x.cat])}<b>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}</b><b>${money(x.amt)}</b><small>${fmt(x.date, { day: 'numeric', month: 'short' })}, ${x.from == 'bank' ? 'bank or UPI' : 'cash box'}${x.note ? '. ' + esc(x.note) : ''}</small><span class="row"><button data-e="${x.id}" aria-label="Edit ${esc(x.cat + ' ' + x.who)}">Edit</button><button data-x="${x.id}" aria-label="Delete ${esc(x.cat + ' ' + x.who)}">Delete</button></span></li>`).join('') || '<li>No spending recorded this month.</li>';
   $('undo').innerHTML = gone ? 'Entry deleted. <button id="undoB">Undo</button>' : '';
 }
 function whoField() { const l = WHO[$('fCat').value]; $('whoL').hidden = !l; $('whoL').firstChild.textContent = l || ''; }
 let spendKey = uid();
 function form(x) {
-  edit = x?.id || null; spendKey = uid(); $('fCat').value = x?.cat || 'Rent'; $('fWho').value = x?.who || ''; $('fAmt').value = plain(x?.amt); $('fDate').value = x?.date || today(); $('fFrom').value = x?.from || ''; $('fNote').value = x?.note || '';
+  edit = x?.id || null; spendKey = uid(); $('fCat').value = x?.cat || 'Rent'; $('fWho').value = x?.who || ''; $('fAmt').value = short(x?.amt); $('fDate').value = x?.date || today(); $('fFrom').value = x?.from || ''; $('fNote').value = x?.note || '';
   $('fTitle').textContent = $('fSave').textContent = x ? 'Save changes' : 'Add spending'; $('fCancel').hidden = !x; $('fErr').hidden = true; for (const i of ['fWho', 'fAmt', 'fDate']) mark($(i), ''); whoField(); pick($('fCat')); pick($('fFrom')); for (const i of ['fCat', 'fFrom']) mark($(i).nextElementSibling, '');
 }
-let rep;
+let rep, col;
+// on a phone a report line shows only its name and result; a tap opens the rest. Opened lines stay open when the screen is drawn again
+const opened = new Set(), line = (k, name) => matchMedia('(max-width:480px)').matches ? `<tr class="${opened.has(k + name) ? 'open' : ''}"><td><button class="day" data-w="${esc(k + name)}" aria-expanded="${opened.has(k + name)}">${esc(name)}</button>` : `<tr><td>${esc(name)}`;
+function drawCols() {
+  const { r, a, b } = rep, l = []; for (let d = a; d <= b; d = add(d, 1)) { const x = r.rows.find(x => x.d == d); l.push({ d, cash: x?.cash ?? 0, upi: x?.upi ?? 0, all: x ? x.cash + x.upi : 0 }); }
+  const best = l.reduce((m, x) => x.all > m.all ? x : m), on = l.find(x => x.d == col) ?? best;
+  $('rDays').hidden = !best.all; if (!best.all) return;
+  $('rSays').innerHTML = `${on == best ? 'Best day: ' : ''}<b>${nice(on.d)}, ${money(on.all)}</b><br>Cash ${money(on.cash)}, UPI ${money(on.upi)}`;
+  $('cols').innerHTML = l.map((x, i) => `<button type="button" tabindex="-1" data-d="${x.d}" class="${x == on ? 'on' : ''}"><i style="height:${x.all / best.all * 100}%"></i><span>${mode == 'week' ? fmt(x.d, { weekday: 'short' }) : i % 7 ? '' : i + 1}</span></button>`).join('');
+}
 const boxSays = x => x.expected < 0 ? 'Please check' : x.diff == null ? 'Not counted' : x.diff == 0 ? 'All correct' : money(Math.abs(x.diff)) + (x.diff < 0 ? ' missing' : ' extra');
 function drawReport() {
   const [a, b] = range(mode, at), o = { day: 'numeric', month: 'short' };
   if (a < S.from) return older(a);
   const r = report(S, a, b);
   $('rTitle').textContent = mode == 'month' ? fmt(a, { month: 'long', year: 'numeric' }) : fmt(a, o) + ' to ' + fmt(b, o);
-  rep = { r, a, b };
+  rep = { r, a, b }; drawCols();
   $('rWeek').setAttribute('aria-pressed', mode == 'week'); $('rMonth').setAttribute('aria-pressed', mode == 'month'); $('rNext').disabled = b >= today();
   $('figs').innerHTML = [['Total sales', r.sales], ['Total spending', r.spend], ['Money left after spending', r.left]].map(([k, v]) => `<div>${k}<strong>${money(v)}</strong></div>`).join('');
   $('bars').innerHTML = r.groups.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><b>${money(v)}</b><i style="width:${v / r.groups[0][1] * 100}%"></i></div>`).join('') || '<p>No spending in this period.</p>';
-  $('cust').innerHTML = r.customers.map(c => `<tr><td>${esc(c.who)}<td>${c.n}<td>${money(c.Cash)}<td>${money(c.UPI)}<td>${money(c.Cash + c.UPI)}`).join('') || '<tr class="none"><td colspan="5">No sales in this period.';
+  $('cust').innerHTML = r.customers.map(c => `${line('c', c.who)}<td>${c.n}<td>${money(c.Cash)}<td>${money(c.UPI)}<td>${money(c.Cash + c.UPI)}`).join('') || '<tr class="none"><td colspan="5">No sales in this period.';
   $('rBox').hidden = !S.daily;
   const td = (k, v, c = '') => `<td data-l="${k}" class="${c}">${v}`;
-  $('box').innerHTML = r.rows.filter(x => x.box).map(x => `<tr><td>${nice(x.d)}${td('In the morning', money(x.open))}${td('Customers paid', money(x.cash))}${td('Cash spent', money(x.drawer))}${td('Should be', x.expected < 0 ? '' : money(x.expected))}${td('Counted at night', x.count == null ? 'Not yet' : money(x.count))}${td('Result', boxSays(x), x.expected < 0 || x.diff ? 'neg' : '')}</tr>`).join('') || '<tr class="none"><td colspan="7">Nothing in Daily cash in this period.';
+  $('box').innerHTML = r.rows.filter(x => x.box).map(x => `${line('b', nice(x.d))}${td('In the morning', money(x.open))}${td('Customers paid', money(x.cash))}${td('Cash spent', money(x.drawer))}${td('Should be', x.expected < 0 ? '' : money(x.expected))}${td('Counted at night', x.count == null ? 'Not yet' : money(x.count))}${td('Result', boxSays(x), x.expected < 0 || x.diff ? 'neg' : x.diff == 0 ? 'right' : '')}</tr>`).join('') || '<tr class="none"><td colspan="7">Nothing in Daily cash in this period.';
   $('sum').innerHTML = [['Cash sales', money(r.cash)], ['UPI sales', money(r.upi)], ['Salaries, all employees', money(r.salary)], ...(S.daily ? [['Cash missing or extra', signed(r.diff)]] : [])].map(([k, v]) => `<dt>${k}<dd>${v}`).join('');
-  const tr = (n, x) => `<tr><td>${n}<td>${money(x.cash)}<td>${money(x.upi)}<td>${money(x.spend)}<td class="${x.cash + x.upi < x.spend ? 'neg' : ''}">${money(x.cash + x.upi - x.spend)}</tr>`;
-  $('rows').innerHTML = r.rows.map(x => tr(nice(x.d), x)).join(''); $('foot').innerHTML = tr('Total', r);
+  const tr = (n, x, top = `<tr><td>${n}`) => `${top}<td>${money(x.cash)}<td>${money(x.upi)}<td>${money(x.spend)}<td class="${x.cash + x.upi < x.spend ? 'neg' : ''}">${money(x.cash + x.upi - x.spend)}</tr>`;
+  $('rows').innerHTML = r.rows.map(x => tr('', x, line('d', nice(x.d)))).join(''); $('foot').innerHTML = tr('Total', r);
 }
 // gives the person a file; inside the Android app the phone asks where to keep it. Answers ok, cancel or bad
 export function saveFile(name, type, text) {
@@ -199,6 +208,7 @@ function check(list, box, extra = '') {
   bad[0]?.[0].focus(); bad[0]?.[0].scrollIntoView({ block: 'center' }); return !bad.length && !extra;
 }
 const toBill = () => $('bill').scrollIntoView({ block: matchMedia('(max-width:820px)').matches ? 'start' : 'nearest' });
+const shutBill = () => { shown = null; drawBills(); $($('bFind').value ? 'bFind' : 'bTabs').scrollIntoView({ block: 'nearest' }); };
 let made = 0;
 function addItem() {
   const k = 'i' + made++, o = a => a.map(x => `<option>${x}`).join('');
@@ -210,13 +220,21 @@ function setItem(el) {
   const [g, v, , p] = el.querySelectorAll('select,input'), [q, t] = el.querySelectorAll('label>span:first-child'), kg = isKg(g.value);
   q.textContent = kg ? 'Weight in kg' : 'How many'; t.textContent = kg ? 'Price per kg' : 'Price each'; q.parentNode.classList.toggle('kg', kg);
   mark(p, ''); mark(el.querySelectorAll('input')[0], '');
-  p.value = plain(S.prices[label(g.value, v.value)]);
+  p.value = short(S.prices[label(g.value, v.value)]);
 }
 // what the save button says: the total of the lines that are filled in
 const typed = () => [...$('items').children].map(r => { const [g, v, q, p] = [...r.querySelectorAll('select,input')].map(x => x.value); return { g, v, q, p }; });
 function sumUp() {
+  drawDays();
   const c = checkOrder({ items: typed() }, today()), t = sum(c.value.items.filter((x, i) => !c.err.items[i].q && !c.err.items[i].p), amount);
   $('bSave').textContent = (ord ? 'Save changes' : 'Save order') + (t ? ', ' + money(t) : '');
+}
+// most clothes are ready within three days, so those days are one tap
+function drawDays() {
+  const t = today(), box = $('bDays');
+  // drawn once a day: new buttons under a finger would lose the tap
+  if (box.firstChild?.dataset.due != t) box.innerHTML = [0, 1, 2, 3].map(n => { const d = add(t, n); return `<button type="button" data-due="${d}">${n > 1 ? fmt(d, { weekday: 'short' }) : n ? 'Tomorrow' : 'Today'}<small>${fmt(d, { day: 'numeric', month: 'short' })}</small></button>`; }).join('');
+  for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.due == $('bDue').value);
 }
 // puts an order, or an empty one, in the boxes
 const blank = () => ({ who: '', tel: '', due: add(today(), 2), pay: '', items: [{}] });
@@ -235,14 +253,15 @@ function editOrder(b) {
   if (!ord) draft = { who: $('bWho').value, tel: $('bTel').value, due: $('bDue').value, pay: $('bPay').value, items: typed() };
   if (b) ord = { no: b.no, due: b.due }; else ord = null;
   $('bills').classList.toggle('ed', !!b); $('bTitle').textContent = b ? 'Change order ' + b.no : 'New order'; $('bClose').textContent = b ? 'Cancel' : 'Back to orders'; $('bPay').parentNode.hidden = !!b;
-  fillOrder(b ? { ...b, pay: '', items: b.items.map(x => { const [g, s] = x.s.split(', '); return { g, v: SERVICES.find(v => v.toLowerCase() == s), q: String(x.u ? x.q / 1000 : x.q), p: plain(x.p) }; }) } : draft);
+  fillOrder(b ? { ...b, pay: '', items: b.items.map(x => { const [g, s] = x.s.split(', '); return { g, v: SERVICES.find(v => v.toLowerCase() == s), q: String(x.u ? x.q / 1000 : x.q), p: short(x.p) }; }) } : draft);
 }
 function closeOrder() { const was = ord; if (was) editOrder(null); openForm('bills', false); if (was) { drawBills(); toBill(); } }
 // the one-phone Foldr has no website for bills, so the bill goes as text
 const link = b => S.local ? '' : location.origin + '/b/' + b.token;
 function drawBills() {
+  drawDays();
   if (tab == 'collected' && cur < S.from) return older(cur);
-  const t = today(), live = S.bills.filter(b => !b.void), of = st => live.filter(b => b.st == st).sort((a, b) => a.due.localeCompare(b.due) || a.no - b.no), wait = of('received'), ready = of('ready');
+  const t = today(), live = S.bills.filter(b => !b.void), of = st => live.filter(b => b.st == st).sort((a, b) => a.due.localeCompare(b.due) || a.no - b.no), wait = of('received'), ready = of('ready').sort((a, b) => !!a.told - !!b.told);
   const q = $('bFind').value.trim(), hits = q && find(S.bills, q), l = q ? hits.slice(0, 50) : tab == 'received' ? wait : tab == 'ready' ? ready : S.bills.filter(b => b.void ? b.voidOn == cur : b.done == cur).sort((a, b) => b.no - a.no);
   $('bFigs').innerHTML = [['Cash today', money(paid(S, t, 'Cash'))], ['UPI today', money(paid(S, t, 'UPI'))]].map(([k, v]) => `<div>${k}<strong>${v}</strong></div>`).join('');
   $('bTabs').innerHTML = [['received', `<b>${wait.length}</b> Not ready`], ['ready', `<b>${ready.length}</b> Ready`], ['collected', ic('done') + ' Collected']].map(([k, v]) => `<button data-t="${k}" aria-pressed="${k == tab}">${v}</button>`).join('');
@@ -254,11 +273,13 @@ function drawBills() {
     const step = b.void ? 'Cancelled, not counted in sales' : b.st == 'received' ? 'Not ready yet. Promised for ' + nice(b.due) : b.st == 'ready' ? 'Ready to collect' : 'Collected on ' + nice(b.done);
     const go = b.void ? '' : b.st == 'received' ? '<button class="main" data-s="ready">Clothes are ready</button>'
       : b.st == 'ready' ? `<a class="main" data-m href="${esc(wa(b, readyText(b)))}" target="_blank" rel="noopener">${b.told ? 'Send ready message again' : 'Tell customer: clothes are ready'}</a>` + (b.told ? `<p>Message opened on ${nice(b.told)}.</p>` : '') + (b.pay ? '<button class="pay" data-s="collected">Collected</button>' : `<button class="pay" data-s="collected" data-p="Cash">${ic('cash')}Collected, paid cash</button><button class="pay" data-s="collected" data-p="UPI">${ic('upi')}Collected, paid UPI</button>`) : '';
-    const share = b.void ? '' : `<a href="${esc(wa(b, billText(b, link(b))))}" target="_blank" rel="noopener">Send bill on WhatsApp</a><button data-c>${S.local ? 'Copy bill' : 'Copy bill link'}</button>`;
-    $('bill').innerHTML = `<div class="tag"><h2>Foldr</h2><p>Order no. ${b.no}<br>Received ${nice(b.date)}<br><b>${esc(b.who)}</b>${b.tel ? '<br>' + esc(b.tel) : ''}</p>${b.void ? '' : `<ol class="steps">${['Received', 'Ready', 'Collected'].map((x, i) => `<li class="${i <= ['received', 'ready', 'collected'].indexOf(b.st) ? 'on' : ''}">${x}</li>`).join('')}</ol>`}${billTable(b)}<p style="margin:10px 0 0"><b>${step}</b><br>${b.pay ? 'Paid by ' + b.pay : 'Not paid yet'}</p></div><div class="row act">${go}${share}${b.void || b.pay ? '' : '<button data-ed>Edit order</button>'}${b.void || b.st == 'received' ? '' : '<button data-s="back">Go back one step</button>'}<button data-v>${b.void ? 'Restore order' : 'Cancel order'}</button><button class="shutBill" data-z>Close</button></div>`;
+    const share = b.void ? '' : `<a href="${esc(wa(b, billText(b, link(b))))}" target="_blank" rel="noopener">Send bill on WhatsApp</a>`;
+    $('bill').innerHTML = `<div class="tag"><h2>Foldr</h2><p>Order no. ${b.no}<br>Received ${nice(b.date)}<br><b>${esc(b.who)}</b>${b.tel ? '<br>' + esc(b.tel) : ''}</p>${b.void ? '' : `<ol class="steps">${['Received', 'Ready', 'Collected'].map((x, i) => `<li class="${i <= ['received', 'ready', 'collected'].indexOf(b.st) ? 'on' : ''}">${x}</li>`).join('')}</ol>`}${billTable(b)}<p style="margin:10px 0 0"><b>${step}</b><br>${b.pay ? 'Paid by ' + b.pay : 'Not paid yet'}</p></div><div class="row act">${go}${share}${b.void || b.pay ? '' : '<button data-ed>Edit order</button>'}${b.void ? '<button data-v>Restore order</button>' : `<button data-more>More</button><div class="row rest" hidden><button data-c>${S.local ? 'Copy bill' : 'Copy bill link'}</button>${b.st == 'received' ? '' : '<button data-s="back">Go back one step</button>'}<button data-v>Cancel order</button></div>`}<button class="shutBill" data-z>Close</button></div><button class="shutBill x" data-z aria-label="Close order"><svg class="ic" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>`;
     $('bill').dataset.no = b.no;
   }
-  $('bList').innerHTML = l.map(x => `<li class="${x.void ? 'void' : ''}"><b>${esc(x.who)}</b><b>${money(total(x))}</b><span class="kit">${x.items.map(i => `<span>${ic(PIC[i.s.split(', ')[0]])}${qty(i)}</span>`).join('')}</span><small>Order ${x.no}, ${x.pay ? 'paid ' + x.pay : 'not paid'}${q && x.st == 'ready' && !x.void ? '. Ready' : ''}${x.st == 'collected' || x.void ? q ? x.void ? '. Cancelled' : '. Collected ' + fmt(x.done, { day: 'numeric', month: 'short', year: 'numeric' }) : '' : x.st == 'received' && x.due < t ? `. <span class="late">Late, ${nice(x.due)}</span>` : '. For ' + nice(x.due)}</small><span class="row"><button data-o="${x.no}" aria-label="Open order ${x.no}">Open</button></span></li>`).join('') || (q ? '' : `<li>${tab == 'received' ? 'No orders to iron now. Tap New order when a customer comes.' : tab == 'ready' ? 'Nothing is waiting to be collected.' : 'Nothing was collected on this day.'}</li>`);
+  // the list is the day's work: what is late or due first, and who still has to be told
+  const under = x => tab == 'ready' ? x.told ? 'Waiting for the customer' : 'Tell these customers' : x.due < t ? 'Late' : x.due == t ? 'For today' : x.due == add(t, 1) ? 'For tomorrow' : 'For ' + nice(x.due), heads = !q && tab != 'collected';
+  $('bList').innerHTML = l.map((x, i) => `${heads && (!i || under(l[i - 1]) != under(x)) ? `<li class="group${under(x) == 'Late' ? ' neg' : ''}"><h2>${under(x)}</h2></li>` : ''}<li class="${x.void ? 'void' : ''}"><b>${esc(x.who)}</b><b>${money(total(x))}</b><span class="kit">${x.items.map(i => `<span>${ic(PIC[i.s.split(', ')[0]])}${qty(i)}</span>`).join('')}</span><small>Order ${x.no}, ${x.pay ? `<span class="right">paid ${x.pay}</span>` : 'not paid'}${q && x.st == 'ready' && !x.void ? '. Ready' : ''}${x.st == 'collected' || x.void ? q ? x.void ? '. Cancelled' : '. Collected ' + fmt(x.done, { day: 'numeric', month: 'short', year: 'numeric' }) : '' : x.st == 'received' && x.due < t ? q ? `. <span class="late">Late, ${nice(x.due)}</span>` : `. Promised for ${nice(x.due)}` : q ? '. For ' + nice(x.due) : ''}</small><span class="row"><button data-o="${x.no}" aria-label="Open order ${x.no}">Open</button>${x.st == 'received' && !x.void ? `<button class="rdy" data-s="ready" data-n="${x.no}" aria-label="Order ${x.no}: clothes are ready">Ready</button>` : ''}</span></li>`).join('') || (q ? '' : `<li>${tab == 'received' ? 'No orders to iron now. Tap New order when a customer comes.' : tab == 'ready' ? 'Nothing is waiting to be collected.' : 'Nothing was collected on this day.'}</li>`);
 }
 
 // ---- Daily cash saves as you type ----
@@ -291,6 +312,12 @@ on('dPrev', () => { cur = add(cur, -1); drawDaily(); }); on('dNext', () => { cur
 on('sPrev', () => { mon = addM(mon, -1); drawSpend(); }); on('sNext', () => { mon = addM(mon, 1); drawSpend(); });
 on('rWeek', () => { mode = 'week'; drawReport(); }); on('rMonth', () => { mode = 'month'; drawReport(); });
 const stepR = n => { at = mode == 'month' ? addM(at, n) : add(at, 7 * n); drawReport(); }; on('rPrev', () => stepR(-1)); on('rNext', () => stepR(1));
+on('reports', e => {
+  const b = e.target.closest('button'), t = b?.dataset; if (!b) return;
+  if (t.d) { col = t.d; drawCols(); }
+  if (t.w) { const o = !opened.delete(t.w); if (o) opened.add(t.w); b.setAttribute('aria-expanded', o); b.closest('tr').classList.toggle('open', o); }
+  if ('fold' in t) { const o = b.closest('.fold').classList.toggle('open'); b.setAttribute('aria-expanded', o); b.textContent = o ? 'Hide' : 'Show'; }
+});
 on('fCat', whoField, 'change');
 on('dTog', async () => { if (await send($('dTog'), 'PUT', '/daily', { on: !S.daily }) === true) draw(); });
 // a form opened from Daily cash goes back there
@@ -355,26 +382,30 @@ on('bTel', e => mark(e.target, telBad(e.target.value)), 'change');
 for (const f of ['bForm', 'form']) on(f, e => { if (e.target.matches('input')) mark(e.target, ''); }, 'input');
 on('items', e => { if (e.target.matches('select')) setItem(e.target.closest('.item')); }, 'change');
 on('bills', async e => {
-  const b = e.target.closest('button,a') || e.target, t = b.dataset, x = S.bills.find(x => x.no == $('bill').dataset.no);
+  const b = e.target.closest('button,a') || e.target, t = b.dataset, x = S.bills.find(x => x.no == (t.n ?? $('bill').dataset.no));
   if ('r' in t) { b.parentNode.remove(); sumUp(); }
+  if (t.due) { $('bDue').value = t.due; $('bDue').dispatchEvent(new Event('input', { bubbles: true })); }
+  if ('more' in t) { b.hidden = true; const r = b.nextElementSibling; r.hidden = false; r.firstElementChild.focus(); }
   if (b.matches('.less,.more')) { const q = b.parentNode.querySelector('input'); q.value = Math.min(9999, Math.max(1, (parseInt(q.value) || 0) + (b.matches('.more') ? 1 : -1))); q.dispatchEvent(new Event('input', { bubbles: true })); }
   if ('ed' in t) { editOrder(x); openForm('bills', true); if (!matchMedia('(max-width:820px)').matches) $('bForm').scrollIntoView({ block: 'nearest' }); }
-  if ('z' in t) { shown = null; drawBills(); $($('bFind').value ? 'bFind' : 'bTabs').scrollIntoView({ block: 'nearest' }); }
+  if ('z' in t) shutBill();
   if (t.o) { shown = +t.o; drawBills(); toBill(); }
   if (t.t) { tab = t.t; shown = null; if (tab == 'collected') cur = today(); drawBills(); }
   if ('v' in t && await send(b, 'POST', `/orders/${x.no}/void`, { void: !x.void }) === true) { shown = x.no; drawBills(); }
   if ('m' in t) call('POST', `/orders/${x.no}/told`, {}, true).then(s => { shown = x.no; take(s); drawBills(); }, () => {});
   if (t.s && await send(b, 'POST', `/orders/${x.no}/step`, { from: x.st, to: t.s, pay: t.p }) === true) {
     const y = S.bills.find(y => y.no == x.no); tab = y.st; if (y.done) cur = y.done; shown = y.no;
-    drawBills(); $('bill').querySelector('button,a').focus();
+    drawBills(); $('bill').querySelector('.act button,.act a').focus(); if (t.n) toBill();
   }
   if ('c' in t) (window.Phone ? Promise.resolve(Phone.copy(billText(x))) : navigator.clipboard.writeText(link(x) || billText(x))).then(() => b.textContent = 'Copied', () => b.textContent = 'Copy was blocked');
 });
-addEventListener('hashchange', () => { if (shownScreen() != 'spending') fromDaily = false; $('bFind').value = ''; if (S) { draw(); scrollTo(0, 0); } });
+addEventListener('hashchange', () => { if (shownScreen() != 'spending') fromDaily = false; $('bFind').value = ''; shown = null; if (S) { draw(); scrollTo(0, 0); } });
+// a tap on Orders while an order is open goes back to the list
+document.querySelector('nav a[href="#bills"]').addEventListener('click', () => { if (S && shownScreen() == 'bills' && shown != null) { shown = null; drawBills(); scrollTo(0, 0); } });
 // other phones' orders, and new versions, show up when this phone is opened again, and every minute while open
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (F.includes(document.activeElement.id)) document.activeElement.blur(); if (Object.keys(pend).length) flush(); } else refresh(); });
 // Android's back button closes an open form first, and keeps what is typed
-window.goBack = () => { const v = shownScreen(), open = (v == 'bills' || v == 'spending') && !$(v).classList.contains('shut'); if (open) v == 'bills' ? closeOrder() : shutSpend(); else if (v == 'bills' && $('bFind').value) { clearFind(); return true; } return open; };
+window.goBack = () => { const v = shownScreen(), open = (v == 'bills' || v == 'spending') && !$(v).classList.contains('shut'); if (open) v == 'bills' ? closeOrder() : shutSpend(); else if (v == 'bills' && shown != null) { shutBill(); return true; } else if (v == 'bills' && $('bFind').value) { clearFind(); return true; } return open; };
 addEventListener('online', refresh); setInterval(refresh, 60000);
 
 // ---- home screen ----

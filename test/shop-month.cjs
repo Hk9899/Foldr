@@ -4,7 +4,7 @@ const { chromium, devices } = require('playwright'), A = require('assert'), fs =
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foldr-')), out = process.argv[2]; execFileSync('node', ['phone/build.js', dir]);
 const TYPE = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', woff2: 'font/woff2' };
 const srv = http.createServer((q, r) => { const f = path.join(dir, q.url == '/' ? 'index.html' : path.basename(q.url.split('?')[0])); if (!fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'Content-Type': TYPE[path.extname(f).slice(1)] ?? 'text/plain' }).end(fs.readFileSync(f)); });
-const Q = '.item label:nth-of-type(3) input', P = '.item label:nth-of-type(4) input', rs = p => (p / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
+const Q = '.item label:nth-of-type(3) input', P = '.item label:nth-of-type(4) input', rs = p => (p / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: p % 100 ? 2 : 0 });
 const at = (d, h = 10) => new Date(`${d}T${String(h).padStart(2, '0')}:00:00+05:30`), next = (d, n = 1) => new Date(at(d, 12).getTime() + n * 864e5 + 5.5 * 36e5).toISOString().slice(0, 10);
 let b, U; const errs = [], names = [], bad = [];
 const test = (name, f) => names.push([name, f]);
@@ -18,6 +18,7 @@ async function phone(day, o = {}) {
 const wake = async (p, day, h) => { await p.clock.setSystemTime(at(day, h)); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(60); };
 const has = (p, s, t) => p.waitForFunction(([s, t]) => document.querySelector(s)?.innerText.includes(t), [s, t]).catch(async () => A.fail(`${s} should show "${t}", but shows "${(await p.innerText(s)).slice(0, 200)}"`));
 const nav = async (p, h) => { await p.click(`nav a[href="#${h}"]`); await p.waitForSelector(`#${h}:visible`); };
+const more = (p, s) => p.click('#bill [data-more]').then(() => p.click('#bill ' + s));
 const tab = (p, t) => p.click(`#bTabs [data-t=${t}]`);
 async function order(p, { who, tel = '', items, pay = '' }) {
   await nav(p, 'bills'); await p.click('#bGo'); await p.fill('#bWho', who); await p.fill('#bTel', tel);
@@ -46,7 +47,7 @@ test('twelve days in the shop, over a week and a month end', async () => {
     }
     for (const o of orders.filter(o => !o.void && o.st != 'collected')) {
       const a = rnd(5); if (a == 0) continue;
-      if (a == 1 && !o.pay) { await open(p, o.no, o.st); await p.click('#bill [data-v]'); await has(p, '#bill', 'Cancelled'); o.void = true; continue; }
+      if (a == 1 && !o.pay) { await open(p, o.no, o.st); await more(p, '[data-v]'); await has(p, '#bill', 'Cancelled'); o.void = true; continue; }
       await open(p, o.no, o.st);
       if (o.st == 'received') { await p.click('#bill [data-s=ready]'); await has(p, '#bill', 'Ready to collect'); o.st = 'ready'; }
       if (a > 2) { const pay = o.pay || sel(['Cash', 'UPI']); await p.click(`#bill [data-s=collected]${o.pay ? '' : `[data-p=${pay}]`}`); await has(p, '#bill', 'Collected on'); if (!o.pay) Object.assign(o, { pay, paidOn: day }); o.st = 'collected'; }
@@ -56,11 +57,11 @@ test('twelve days in the shop, over a week and a month end', async () => {
     const paid = k => orders.filter(o => !o.void && o.paidOn == day && o.pay == k).reduce((t, o) => t + o.sum, 0), spent = sp.filter(x => x.day == day && x.from == 'drawer').reduce((t, x) => t + x.amt, 0);
     await nav(p, 'bills'); await has(p, '#bFigs', rs(paid('Cash'))); await has(p, '#bFigs', rs(paid('UPI')));
     await nav(p, 'daily'); await has(p, '#dTitle', 'Today');
-    if (first) { await p.fill('#open', '500'); first = false; } else A.equal(await p.inputValue('#open'), (night / 100).toFixed(2), 'last night is filled in');
+    if (first) { await p.fill('#open', '500'); first = false; } else A.equal(await p.inputValue('#open'), (night / 100).toFixed(2).replace('.00', ''), 'last night is filled in');
     const should = night + paid('Cash') - spent, diff = [0, 0, -500, 1000][rnd(4)]; await has(p, '#dShould', rs(should));
     await p.fill('#count', String((should + diff) / 100)); await has(p, '#tag .big', diff ? rs(Math.abs(diff)) : 'All correct'); await has(p, '#dSaved', 'Saved.'); box[day] = diff; const was = night; night = should + diff;
     // the same day stands in the report, with every amount of Daily cash
-    await nav(p, 'reports'); if (!i) await p.click('#rMonth'); const line = (await p.locator('#box tr').last().innerText()).replace(/\s+/g, ' '); for (const x of [rs(was), rs(paid('Cash')), rs(spent), rs(should), rs(night), diff ? rs(Math.abs(diff)) + (diff < 0 ? ' missing' : ' extra') : 'All correct']) A(line.includes(x), `${day}: ${x} is not in the report: ${line}`);
+    await nav(p, 'reports'); if (!i) await p.click('#rMonth'); await p.locator('#box .day').last().click(); const line = (await p.locator('#box tr').last().innerText()).replace(/\s+/g, ' '); for (const x of [rs(was), rs(paid('Cash')), rs(spent), rs(should), rs(night), diff ? rs(Math.abs(diff)) + (diff < 0 ? ' missing' : ' extra') : 'All correct']) A(line.includes(x), `${day}: ${x} is not in the report: ${line}`);
   }
   day = next(day, -1); const live = orders.filter(o => !o.void && o.paidOn);
   const check = async (a, z, title) => {
@@ -75,7 +76,7 @@ test('twelve days in the shop, over a week and a month end', async () => {
   await p.click('#rCsv'); await p.click('#safeSave'); await has(p, '#safeSaid', 'Backup saved'); const got = await p.evaluate(() => window.got), csv = got.find(x => /csv$/.test(x[0]))[2], bak = got.find(x => /backup/.test(x[0]));
   A(csv.includes('"Total","' + (live.filter(o => o.pay == 'Cash' && o.paidOn >= '2026-12-28' && o.paidOn <= '2027-01-03').reduce((t, o) => t + o.sum, 0) / 100).toFixed(2) + '"'));
   const n = await phone(day); await n.setInputFiles('#safeFile', { name: bak[0], mimeType: bak[1], buffer: Buffer.from(bak[2]) }); await has(n, '#safeText', orders.length + ' orders'); await Promise.all([n.waitForEvent('load'), n.click('#safeYes')]); await n.waitForSelector('#bGo:visible');
-  await nav(n, 'reports'); await nav(p, 'reports'); await p.click('#rMonth'); for (const s of ['#figs', '#sum', '#cust', '#rows', '#box']) A.equal(await n.innerText(s), await p.innerText(s), 'the same after bringing back ' + s);
+  await nav(n, 'reports'); await nav(p, 'reports'); await p.click('#rMonth'); for (const s of ['#figs', '#sum', '#cust', '#rows', '#box']) A.equal(await n.textContent(s), await p.textContent(s), 'the same after bringing back ' + s);
 });
 test('the app is left open over midnight', async () => {
   const p = await phone('2026-12-31'); await nav(p, 'daily'); await nav(p, 'bills'); await wake(p, '2027-01-01', 8);
@@ -87,14 +88,14 @@ test('the app is left open over midnight', async () => {
 });
 test('mistakes are put right: back a step, cancel, restore, edit, delete, undo', async () => {
   const p = await phone('2026-12-27'), no = await order(p, { who: 'Meena', items: [{ g: 'Shirt', v: 'Iron', q: '10', p: '10' }] });
-  await p.click('#bill [data-s=ready]'); await p.click('#bill [data-p=Cash]'); await has(p, '#bFigs', rs(10000)); await p.click('#bill [data-s=back]'); await has(p, '#bFigs', '₹0.00'); await has(p, '#bill', 'Not paid yet');
-  await p.click('#bill [data-p=UPI]'); await has(p, '#bill', 'Paid by UPI'); await p.click('#bill [data-v]'); await has(p, '#bill', 'Cancelled'); A(!(await p.innerText('#bFigs')).includes('100')); await p.click('#bill [data-v]'); await has(p, '#bFigs', rs(10000));
-  await spend(p, { cat: 'Rent', amt: '900', from: 'bank' }); await p.click('[data-e]'); A.equal(await p.inputValue('#fFrom'), 'bank'); await p.click('#form [data-k=drawer]'); await p.click('#fSave'); await nav(p, 'daily'); await has(p, '#dSpent', '₹900.00');
-  await nav(p, 'spending'); await p.click('[data-x]'); await nav(p, 'daily'); await has(p, '#dOut', '₹0.00'); await nav(p, 'spending'); await p.click('#undoB'); await has(p, '#sTitle', '₹900.00');
+  await p.click('#bill [data-s=ready]'); await p.click('#bill [data-p=Cash]'); await has(p, '#bFigs', rs(10000)); await more(p, '[data-s=back]'); await has(p, '#bFigs', '₹0'); await has(p, '#bill', 'Not paid yet');
+  await p.click('#bill [data-p=UPI]'); await has(p, '#bill', 'Paid by UPI'); await more(p, '[data-v]'); await has(p, '#bill', 'Cancelled'); A(!(await p.innerText('#bFigs')).includes('100')); await p.click('#bill [data-v]'); await has(p, '#bFigs', rs(10000));
+  await spend(p, { cat: 'Rent', amt: '900', from: 'bank' }); await p.click('[data-e]'); A.equal(await p.inputValue('#fFrom'), 'bank'); await p.click('#form [data-k=drawer]'); await p.click('#fSave'); await nav(p, 'daily'); await has(p, '#dSpent', '₹900');
+  await nav(p, 'spending'); await p.click('[data-x]'); await nav(p, 'daily'); await has(p, '#dOut', '₹0'); await nav(p, 'spending'); await p.click('#undoB'); await has(p, '#sTitle', '₹900');
   // Android's back button
   await nav(p, 'daily'); await p.click('#dAdd'); await p.waitForSelector('#form:visible'); A.equal(await p.evaluate(() => goBack()), true); await p.waitForSelector('#daily:visible'); A.equal(await p.evaluate(() => goBack()), false); await nav(p, 'bills'); await p.click('#bGo'); await p.fill('#bWho', 'Typed'); A.equal(await p.evaluate(() => goBack()), true); await p.click('#bGo'); A.equal(await p.inputValue('#bWho'), 'Typed'); await p.click('#bClose'); await nav(p, 'spending'); await p.waitForSelector('#sGo:visible');
   // daily cash can be switched off and on, and nothing is lost
-  await p.click('#dTog'); await p.waitForSelector('nav a[href="#daily"]', { state: 'hidden' }); await p.click('#dTog'); await nav(p, 'daily'); await has(p, '#dSpent', '₹900.00'); A(no);
+  await p.click('#dTog'); await p.waitForSelector('nav a[href="#daily"]', { state: 'hidden' }); await p.click('#dTog'); await nav(p, 'daily'); await has(p, '#dSpent', '₹900'); A(no);
 });
 test('an order is changed, and found again', async () => {
   const p = await phone('2026-12-27'), pic = async n => out && p.screenshot({ path: `${out}/${n}.png` });
@@ -102,24 +103,34 @@ test('an order is changed, and found again', async () => {
   // a new order that is half typed is not lost
   await p.click('#bGo'); await p.fill('#bWho', 'Half'); await p.click('#bAdd'); await p.locator(Q).first().fill('7'); await p.click('#bClose');
   await p.click(`[data-o="${no}"]`); await p.click('#bill [data-ed]'); await has(p, '#bTitle', 'Change order ' + no); await pic('edit-order');
-  A.deepEqual([await p.inputValue('#bWho'), await p.inputValue('#bTel'), await p.locator(Q).nth(0).inputValue(), await p.locator(Q).nth(1).inputValue(), await p.locator(P).nth(1).inputValue(), await p.isVisible('#bPay+.pick')], ['Meena', '9876543210', '2', '2.5', '80.00', false]);
+  A.deepEqual([await p.inputValue('#bWho'), await p.inputValue('#bTel'), await p.locator(Q).nth(0).inputValue(), await p.locator(Q).nth(1).inputValue(), await p.locator(P).nth(1).inputValue(), await p.isVisible('#bPay+.pick')], ['Meena', '9876543210', '2', '2.5', '80', false]);
   A.deepEqual(await p.locator('.item .pick [aria-pressed=true]').allInnerTexts(), ['Chudi', 'Wash and iron', 'By kg', 'Wash']);
-  await p.locator(P).nth(0).fill('0'); await p.click('#bSave'); await has(p, '#bErr', 'Not saved'); await p.locator(P).nth(0).fill('15'); await has(p, '#bSave', 'Save changes, ₹230.00'); await p.click('#bSave'); await has(p, '#bill tfoot', '₹230.00'); await has(p, '#bill', `Order no. ${no}\n`);
+  await p.locator(P).nth(0).fill('0'); await p.click('#bSave'); await has(p, '#bErr', 'Not saved'); await p.locator(P).nth(0).fill('15'); await has(p, '#bSave', 'Save changes, ₹230'); await p.click('#bSave'); await has(p, '#bill tfoot', '₹230'); await has(p, '#bill', `Order no. ${no}\n`);
   await p.click('#bill [data-ed]'); await p.fill('#bWho', 'Wrong'); A.equal(await p.evaluate(() => goBack()), true); await has(p, '#bill', 'Meena');
   await p.click('#bGo'); await has(p, '#bTitle', 'New order'); A.deepEqual([await p.inputValue('#bWho'), await p.locator(Q).first().inputValue(), await p.locator('.item').count(), await p.isVisible('#bPay+.pick')], ['Half', '7', 2, true]);
   // a known phone number fills in the name, but not over a typed one
   await p.fill('#bTel', '9876543210'); A.equal(await p.inputValue('#bWho'), 'Half'); await p.fill('#bTel', ''); await p.fill('#bWho', ''); await p.fill('#bTel', '9876543210'); A.equal(await p.inputValue('#bWho'), 'Meena'); await p.fill('#bTel', '9876543211'); A.equal(await p.inputValue('#bWho'), ''); await p.click('#bClose');
   // paid when collected, then found many days later. The money is the changed total
-  await open(p, no, 'received'); await p.click('#bill [data-s=ready]'); await p.click('#bill [data-p=UPI]'); await has(p, '#bFigs', '₹230.00'); await nav(p, 'daily'); await has(p, '#dCash', '₹10.00');
+  await open(p, no, 'received'); await p.click('#bill [data-s=ready]'); await p.click('#bill [data-p=UPI]'); await has(p, '#bFigs', '₹230'); await nav(p, 'daily'); await has(p, '#dCash', '₹10');
   await wake(p, '2027-02-20'); await nav(p, 'bills'); for (const q of ['meen', '98765 43210', String(no)]) { await p.fill('#bFind', q); await has(p, '#bFound', '1 order found'); await has(p, '#bList', 'Collected 27 Dec 2026'); } A(await p.isHidden('#bTabs')); await pic('find-order');
   await p.click(`[data-o="${no}"]`); await has(p, '#bill', 'Paid by UPI'); await p.click('#bill [data-z]'); await p.fill('#bFind', 'nobody'); await has(p, '#bFound', 'No order found'); A.equal(await p.evaluate(() => goBack()), true); A(await p.isVisible('#bTabs')); await p.fill('#bFind', 'a'); await p.click('#bAll'); A.equal(await p.inputValue('#bFind'), '');
+});
+test('the list is the day\'s work, and a report line opens', async () => {
+  const p = await phone('2026-12-27'), one = [{ g: 'Shirt', v: 'Iron', q: '1', p: '10' }], a = await order(p, { who: 'Meena', items: one }), day = async n => { await p.click(`#bDays button:nth-child(${n})`); };
+  await p.click('#bGo'); await p.fill('#bWho', 'Arjun'); await p.locator(Q).fill('2'); await day(1); A.equal(await p.inputValue('#bDue'), '2026-12-27'); await day(2); A.equal(await p.inputValue('#bDue'), '2026-12-28'); await p.fill('#bDue', '2026-12-30'); A.equal(await p.locator('#bDays [aria-pressed=true]').innerText(), 'Wed\n30 Dec'); await day(1); await p.click('#bSave'); await has(p, '#bill', 'Arjun');
+  const heads = () => p.locator('#bList h2').allInnerTexts(); A.deepEqual(await heads(), ['For today', 'For Tue 29 Dec']); await wake(p, '2026-12-28'); A.deepEqual(await heads(), ['Late', 'For tomorrow']);
+  // Android's back button closes the open order, and Ready in the list is for its own order
+  A.equal(await p.evaluate(() => goBack()), true); await p.waitForSelector('#bill', { state: 'hidden' }); A.equal(await p.evaluate(() => goBack()), false);
+  await p.click(`#bList .rdy[data-n="${a}"]`); await has(p, '#bill', `Order no. ${a}\n`); await has(p, '#bill', 'Ready to collect'); A.deepEqual(await heads(), ['Tell these customers']); await p.click('#bill [data-p=UPI]'); await has(p, '#bFigs', '₹10'); await p.click('nav a[href="#bills"]'); await p.waitForSelector('#bill', { state: 'hidden' });
+  await nav(p, 'reports'); await has(p, '#rSays', 'Mon 28 Dec, ₹10'); await p.click('#cols [data-d="2026-12-27"]'); await has(p, '#rSays', 'Sun 27 Dec, ₹0'); A(await p.isHidden('#cust')); await p.locator('[data-fold]').nth(1).click(); await p.click('#cust .day'); A(await p.locator('#cust td').nth(3).isVisible());
+  await wake(p, '2026-12-28', 12); A(await p.locator('#cust td').nth(3).isVisible(), 'an open line stays open'); await p.emulateMedia({ media: 'print' }); await p.setViewportSize({ width: 718, height: 1000 }); A(await p.locator('#rows').isVisible() && await p.locator('#cust .day').isVisible(), 'closed parts are in the PDF');
 });
 test('tea, electricity and water, and an old entry with both', async () => {
   const p = await phone('2026-12-27'); await spend(p, { cat: 'Tea', amt: '20', from: 'drawer' }); await spend(p, { cat: 'Electricity', amt: '500', from: 'bank' }); await spend(p, { cat: 'Water', amt: '100', from: 'bank' }); if (out) { await p.click('#sGo'); await p.screenshot({ path: out + '/spending.png' }); await p.click('#fClose'); }
   await nav(p, 'daily'); await has(p, '#dSpent', 'Tea'); A(!(await p.innerText('#dSpent')).includes('Water'), 'paid from the bank');
   const old = { app: 'foldr', saved: '2026-12-26', daily: true, bills: [], days: {}, spend: [{ id: '00000000-0000-4000-8000-000000000001', date: '2026-12-20', cat: 'Electricity and water', who: '', amt: 90000, from: 'bank', note: '' }] };
   await p.setInputFiles('#safeFile', { name: 'b.txt', mimeType: 'text/plain', buffer: Buffer.from(JSON.stringify(old)) }); await Promise.all([p.waitForEvent('load'), p.click('#safeYes')]); await nav(p, 'spending'); await has(p, '#list', 'Electricity and water');
-  await p.click('[data-e]'); await p.click('#fSave'); await has(p, '#form', 'Choose what it was for'); await p.click('#form [data-k=Water]'); await p.click('#fSave'); await has(p, '#sTitle', '₹900.00'); await has(p, '#list', 'Water');
+  await p.click('[data-e]'); await p.click('#fSave'); await has(p, '#form', 'Choose what it was for'); await p.click('#form [data-k=Water]'); await p.click('#fSave'); await has(p, '#sTitle', '₹900'); await has(p, '#list', 'Water');
 });
 test('a backup is saved by itself', async () => {
   const p = await phone('2026-12-27'); A(await p.isHidden('#auto'), 'an app without folders does not offer it');
@@ -134,8 +145,8 @@ test('a backup is saved by itself', async () => {
 test('wrong and strange typing', async () => {
   const p = await phone('2026-12-27'), who = '<img src=x onerror=alert(1)> முருகன் "O\'Neil"';
   await p.click('#bGo'); await p.fill('#bWho', '123'); await p.fill('#bTel', '98765'); for (const [q, x] of [['0', '10'], ['-2', '10'], ['1.5', '10'], ['2', '0'], ['2', '1e3'], ['2', '10.123']]) { await p.fill(Q, q); await p.fill(P, x); await p.click('#bSave'); await has(p, '#bErr', 'Not saved'); }
-  await p.fill('#bDue', '2026-12-20'); await p.click('#bSave'); await has(p, '#bForm', 'in the past'); await p.fill('#bDue', '2026-12-29'); await p.fill('#bWho', who); await p.fill('#bTel', '9876543210'); await p.fill(Q, '2'); await p.fill(P, '10,50'); await p.dblclick('#bSave'); await has(p, '#bill', who); await has(p, '#bTabs', '1'); A.equal(await p.locator('#bList li').count(), 1, 'two quick taps save one order');
-  await p.click('#bill [data-s=ready]'); const u = new URL(await p.getAttribute('#bill a.main', 'href')); A.equal(u.pathname, '/919876543210'); A(u.searchParams.get('text').includes(who) && u.searchParams.get('text').includes('₹21.00'));
+  await p.fill('#bDue', '2026-12-20'); await p.click('#bSave'); await has(p, '#bForm', 'in the past'); await p.fill('#bDue', '2026-12-29'); await p.fill('#bWho', who); await p.fill('#bTel', '9876543210'); await p.fill(Q, '2'); await p.fill(P, '10,50'); await p.dblclick('#bSave'); await has(p, '#bill', who); await has(p, '#bTabs', '1'); A.equal(await p.locator('#bList [data-o]').count(), 1, 'two quick taps save one order');
+  await p.click('#bill [data-s=ready]'); const u = new URL(await p.getAttribute('#bill a.main', 'href')); A.equal(u.pathname, '/919876543210'); A(u.searchParams.get('text').includes(who) && u.searchParams.get('text').includes('₹21'));
   await spend(p, { cat: 'Other', who: '<b>x</b>', amt: '5', from: 'drawer', note: '<i>n</i>' }); await has(p, '#list', '<b>x</b>'); await nav(p, 'daily'); await has(p, '#dSpent', '<i>n</i>'); A.equal(await p.locator('img').count(), 0);
   await p.fill('#open', '12a'); await has(p, '#dErr', 'Use only numbers'); await p.fill('#open', '1200'); await has(p, '#dSaved', 'Saved.');
 });
