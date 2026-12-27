@@ -21,7 +21,7 @@ before(async () => {
 after(() => db.end());
 
 test('nothing opens without a login', async () => {
-  for (const [m, p] of [['GET', '/api/state'], ['POST', '/api/orders'], ['POST', '/api/orders/1/step'], ['POST', '/api/orders/1/void'], ['POST', '/api/orders/1/told'], ['PUT', '/api/spend/' + randomUUID()], ['POST', `/api/spend/${randomUUID()}/deleted`], ['PUT', '/api/days/' + T], ['PUT', '/api/daily']])
+  for (const [m, p] of [['GET', '/api/state'], ['POST', '/api/orders'], ['PUT', '/api/orders/1'], ['POST', '/api/orders/1/step'], ['POST', '/api/orders/1/void'], ['POST', '/api/orders/1/told'], ['PUT', '/api/spend/' + randomUUID()], ['POST', `/api/spend/${randomUUID()}/deleted`], ['PUT', '/api/days/' + T], ['PUT', '/api/daily']])
     A.equal((await go(m, p, m == 'GET' ? undefined : {})).status, 401, p);
   A.notEqual((await login('wrong password')).status, 200);
   A.notEqual((await go('POST', '/api/auth/sign-up/email', { email: 'x@example.com', password: PASS, name: 'x' })).status, 200);
@@ -68,6 +68,12 @@ test('spending, daily cash, and the switch', async () => {
   await ok('PUT', '/api/days/' + T, { open: '1000' }); s = await ok('PUT', '/api/days/' + T, { count: '1440.50' }); A.deepEqual(s.days[T], { open: 100000, count: 144050 });
   s = await ok('PUT', '/api/days/' + T, { count: '' }); A.deepEqual(s.days[T], { open: 100000, count: null });
   const { version, ...a } = await ok('GET', '/api/state'); await ok('PUT', '/api/daily', { on: false }); const c = await ok('PUT', '/api/daily', { on: true }); delete c.version; A.deepEqual(c, a);
+});
+test('an order is changed until it is paid', async () => {
+  const put = (no, x) => go('PUT', '/api/orders/' + no, order(x));
+  const s = await (await put(3, { who: 'Asha', items: [{ g: 'Chudi', v: 'Wash', q: '2', p: '45.50' }] })).json(), b = s.bills.find(x => x.no == 3); A.deepEqual([b.who, b.items, b.date], ['Asha', [{ s: 'Chudi, wash', q: 2, p: 4550 }], T]);
+  await db.query('update orders set due = $1 where no = 3', [add(T, -3)]); A.equal((await put(3, { due: add(T, -3) })).status, 200); A.equal((await put(3, { due: add(T, -2) })).status, 400);
+  A.equal((await put(2, {})).status, 409, 'paid'); A.equal((await put(999, {})).status, 404);
 });
 test('the customer sees one bill, without the phone number', async () => {
   const s = await ok('GET', '/api/state'), keep = cookie; cookie = '';

@@ -5,7 +5,7 @@
     const s = empty(), first = addM(t, -1), who = ['Meena', 'Arjun', 'Fatima', 'Joseph', 'Lakshmi', 'Karthik', 'Divya'];
     const sp = (date, cat, amt, from, note = '', w = '') => date <= t && s.spend.push({ id: crypto.randomUUID(), date, cat, amt, from, note, who: w });
     const bill = x => s.bills.push({ no: s.bills.length + 1, tel: '', void: false, atPickup: false, ...x });
-    for (const m of [first, addM(t, 0)]) { sp(m, 'Rent', 600000, 'bank', 'Shop rent'); sp(add(m, 4), 'Salary', 800000, 'bank', '', 'Asha'); sp(add(m, 4), 'Salary', 700000, 'bank', '', 'Ravi'); sp(add(m, 9), 'Electricity and water', 142000, 'bank'); }
+    for (const m of [first, addM(t, 0)]) { sp(m, 'Rent', 600000, 'bank', 'Shop rent'); sp(add(m, 4), 'Salary', 800000, 'bank', '', 'Asha'); sp(add(m, 4), 'Salary', 700000, 'bank', '', 'Ravi'); sp(add(m, 9), 'Electricity', 142000, 'bank'); }
     let n = 0;
     for (let d = first; d <= t; d = add(d, 1), n++) {
       if (D(d).getDay() == 0 && d != t) continue;

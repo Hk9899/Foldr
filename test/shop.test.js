@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { change, empty, fromBackup, toBackup } from '../phone/shop.js';
-import { add, paid } from '../public/rules.js';
+import { add, find, paid, report } from '../public/rules.js';
 
 const T = '2026-12-26', ID = '00000000-0000-4000-8000-00000000000', order = (key, pay = '') => ({ key, who: 'Meena', tel: '9876543210', due: add(T, 2), pay, items: [{ g: 'Shirt', v: 'Iron', q: '3', p: '20' }] });
 const shop = () => { const S = empty(); return [S, (url, b, t = T) => change(S, '/api' + url + '?from=x', b, t)]; };
@@ -35,4 +35,24 @@ test('a backup brings everything back, and a wrong file is refused', () => {
   const bad = f => { const j = JSON.parse(text); f(j); return fromBackup(JSON.stringify(j)); };
   for (const x of ['', 'hello', '{}', '[]', 'null', text.slice(0, -5)]) assert.equal(fromBackup(x), null);
   for (const f of [j => j.app = 'x', j => j.bills[0].no = '1"><img>', j => j.bills[1].no = 1, j => j.bills[0].st = '<b>', j => j.bills[0].items[0].p = -5, j => j.bills[0].items = [], j => j.bills[0].date = '2026-02-31', j => j.spend[0].id = '"', j => j.spend[0].cat = 'x', j => j.days.x = {}, j => delete j.spend]) assert.equal(bad(f), null, String(f));
+});
+test('an order is changed until it is paid, and never after', () => {
+  const [S, go] = shop(), put = (no, x, t) => go('/orders/' + no, { ...order('z'), ...x }, t)[0];
+  go('/orders', order('a')); go('/orders', order('b', 'Cash'));
+  assert.equal(put(1, { who: 'Asha', tel: '', items: [{ g: 'Chudi', v: 'Wash', q: '2', p: '45.50' }] }), 200);
+  assert.deepEqual([S.bills[0].who, S.bills[0].tel, S.bills[0].items, S.bills[0].st, S.bills[0].date, S.bills[0].key], ['Asha', '', [{ s: 'Chudi, wash', q: 2, p: 4550 }], 'received', T, 'a']);
+  assert.deepEqual(S.prices, { 'Chudi, wash': 4550, 'Shirt, iron': 2000 });
+  assert.equal(put(1, {}, add(T, 9)), 200, 'a ready day that has passed may stay'); assert.equal(put(1, { due: add(T, 3) }, add(T, 9)), 400, 'but not a new day in the past');
+  assert.equal(put(1, { who: '' }), 400); assert.equal(put(2, {}), 409, 'paid'); go('/orders/1/void', { void: true }); assert.equal(put(1, {}), 409, 'cancelled'); assert.equal(put(9, {}), 404);
+  assert.equal(paid(S, T, 'Cash'), 6000);
+});
+test('an old electricity and water entry stays in the reports and in a backup', () => {
+  const [S, go] = shop(), sp = { cat: 'Electricity and water', amt: '900', date: T, from: 'bank', who: '', note: '' };
+  assert.equal(go('/spend/' + ID + 1, sp)[0], 400, 'not for new entries');
+  S.spend.push({ id: ID + 1, date: T, cat: sp.cat, who: '', amt: 90000, from: 'bank', note: '' }); for (const [i, cat] of ['Electricity', 'Water', 'Tea'].entries()) assert.equal(go('/spend/' + ID + (i + 2), { ...sp, cat })[0], 200);
+  const { S: B } = fromBackup(toBackup(S, T)); assert.equal(B.spend.length, 4); assert.equal(report(B, T, T).spend, 360000); assert.equal(report(B, T, T).groups.length, 4);
+});
+test('finding an order', () => {
+  const b = (no, who, tel = '') => ({ no, who, tel }), l = [b(1, 'Meena', '9876543210'), b(2, 'Arjun', '9000000012'), b(12, 'meenakshi'), b(13, 'முருகன்')], nos = q => find(l, q).map(x => x.no);
+  assert.deepEqual(nos('MEENA'), [12, 1]); assert.deepEqual(nos('12'), [12]); assert.deepEqual(nos('+91 98765 43210'), [1]); assert.deepEqual(nos('0012'), [2]); assert.deepEqual(nos('முரு'), [13]); assert.deepEqual(nos('xyz'), []);
 });

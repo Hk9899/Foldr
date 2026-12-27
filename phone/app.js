@@ -49,7 +49,33 @@ if ('serviceWorker' in navigator && !window.Phone) {
   navigator.serviceWorker.addEventListener('controllerchange', () => had && newVersion());
 }
 
-const { shop, backup } = await use(['shop', 'backup']).catch(() => ({}));
+// Inside the Android app a backup is also saved every day, in a folder the person chose once. The app keeps the last 7 days.
+const canAuto = !!window.Phone?.pickFolder; let last, saving = false;
+async function showAuto(bad) {
+  const on = Phone.hasFolder(), { auto } = await use(['auto']);
+  $('auto').hidden = false; $('autoPick').textContent = on ? 'Choose another folder' : 'Turn on automatic backup';
+  $('autoText').textContent = bad ? 'It did not work. Choose the folder again.' : !on ? 'Foldr can save a backup by itself every day. Tap the button, then tap "Use this folder" and "Allow".'
+    : (auto ? `On. Last saved: ${auto == today() ? 'today' : nice(auto)}.` : 'On.') + ' These files are in this phone. If the phone is lost they are lost too, so also send yourself a backup every week.';
+}
+async function auto() {
+  if (saving || !Phone.hasFolder()) return;
+  const { shop } = await use(['shop']); if (!shop?.bills.length && !shop?.spend.length) return;
+  const t = today(), text = toBackup(shop, t); if (saving || text == last) return;
+  saving = true; const r = await new Promise(done => { window.phoneAuto = done; Phone.autoSave(t, text); }); saving = false;
+  if (r == 'ok') { last = text; await use(['auto'], () => ({ put: { auto: t } })); } else say('The automatic backup did not work.', 'Show me', safe);
+  await showAuto(r != 'ok');
+}
+const quiet = e => console.error(e);
+if (canAuto) {
+  $('autoPick').addEventListener('click', () => { window.phoneFolder = r => { if (r == 'bad') showAuto(true).catch(quiet); if (r == 'ok') { last = null; showAuto().then(auto).catch(quiet); } }; Phone.pickFolder(); });
+  // when the app is left; the short wait lets Daily cash save first
+  document.addEventListener('visibilitychange', () => document.hidden && setTimeout(() => auto().catch(quiet), 500));
+}
+
+const { shop, backup, asked } = await use(['shop', 'backup', 'asked']).catch(() => ({}));
 show().catch(() => {});
 const safe = () => $('safe').scrollIntoView();
 if (shop?.bills.length && !(backup > add(today(), -7))) say('Save a backup, so nothing is lost if the phone breaks.', 'Show me', safe);
+// told once, when there is something to keep
+else if (canAuto && shop?.bills.length && !asked && !Phone.hasFolder()) { say('Foldr can save a backup by itself every day.', 'Show me', safe); use(['asked'], () => ({ put: { asked: true } })).catch(quiet); }
+if (canAuto) showAuto().then(auto).catch(quiet);

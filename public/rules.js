@@ -1,7 +1,9 @@
 // The shop's rules. The phone and the server both use this file, so they always agree.
-export const ITEMS = ['Shirt', 'Pant', 'Saree', 'Clothes by kg', 'Other'];
+export const ITEMS = ['Shirt', 'Pant', 'Saree', 'Chudi', 'Clothes by kg', 'Other'];
 export const SERVICES = ['Iron', 'Wash and iron', 'Wash'];
-export const CATS = ['Rent', 'Salary', 'Supplies', 'Petrol', 'Electricity and water', 'Other'];
+export const CATS = ['Rent', 'Salary', 'Supplies', 'Petrol', 'Tea', 'Electricity', 'Water', 'Other'];
+// one button until version 1.9: old entries keep it, new ones cannot use it
+export const OLD_CATS = ['Electricity and water'];
 export const WHO = { Salary: 'Employee name', Other: 'What was it for?' };
 
 // Dates are 'YYYY-MM-DD' text; noon avoids clock-change problems.
@@ -46,14 +48,15 @@ export const telBad = v => v && !/^\d{10}$/.test(v) ? 'Type exactly 10 numbers. 
 export const priceBad = v => { const p = parse(v); return p === undefined ? 'Use only numbers, like 60 or 62.50.' : p ? '' : 'Type a price above zero.'; };
 
 // Both checks take what was typed. ok is false when any message in err is not empty.
-export function checkOrder(raw, today) {
+// dueWas: the day an order being changed already had; it may stay, also when it has passed.
+export function checkOrder(raw, today, dueWas) {
   const who = text(raw.who), tel = text(raw.tel), due = text(raw.due), rows = Array.isArray(raw.items) ? raw.items.slice(0, 50) : [];
   const err = {
     who: !who ? 'Type the customer name.' : who.length > 60 ? 'This name is too long.' : word(who) ? '' : 'The name needs letters, not only numbers.',
     tel: telBad(tel),
     items: [],
     none: rows.length ? '' : 'Not saved. Add at least one item.',
-    due: !isDate(due) ? 'Choose the day it will be ready.' : due < today ? 'This day is in the past.' : due > add(today, 365) ? 'This is more than a year away. Check the year.' : '',
+    due: !isDate(due) ? 'Choose the day it will be ready.' : due < today && due != dueWas ? 'This day is in the past.' : due > add(today, 365) ? 'This is more than a year away. Check the year.' : '',
   };
   const items = rows.map(r => {
     const q = text(r?.q), kg = isKg(r?.g), known = ITEMS.includes(r?.g) && SERVICES.includes(r?.v);
@@ -107,6 +110,11 @@ export const signed = c => c == null ? 'Not counted' : (c > 0 ? '+' : '') + mone
 
 export const billText = (b, link) => `Foldr bill no. ${b.no}\n${fmt(b.paidOn || b.date, { day: 'numeric', month: 'long', year: 'numeric' })}\nCustomer: ${b.who}\n\n${b.items.map(x => `${x.s}: ${qty(x)} x ${money(x.p)} = ${money(amount(x))}`).join('\n')}\n\nTotal: ${money(total(b))}\n${b.pay ? 'Paid by ' + b.pay : 'To pay when collecting'}${link ? '\nSee your bill: ' + link : ''}\nThank you!`;
 export const readyText = b => `Hello ${b.who}, your clothes are ready at Foldr. Order no. ${b.no}. ${b.pay ? 'It is already paid.' : 'Please pay ' + money(total(b)) + ' when you collect.'} Thank you!`;
+// what was typed in "Find an order": part of a name, 4 or more numbers of a phone, or the whole order number
+export function find(bills, text) {
+  const q = text.trim().toLowerCase(), n = /^[\d\s+-]+$/.test(q) ? q.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '') : '';
+  return bills.filter(b => b.who.toLowerCase().includes(q) || n && (String(b.no) == n || n.length > 3 && b.tel.includes(n))).sort((a, b) => (b.no == n) - (a.no == n) || b.no - a.no);
+}
 // opens the customer's chat when it is an Indian mobile number, otherwise WhatsApp asks who to send to
 export const wa = (b, msg) => `https://wa.me/${/^[6-9]\d{9}$/.test(b.tel) ? '91' + b.tel : ''}?text=${encodeURIComponent(msg)}`;
 export const billTable = b => `<table><thead><tr><th>Item<th>Qty<th>Price<th>Amount</thead><tbody>${b.items.map(x => `<tr><td>${esc(x.s)}<td>${qty(x)}<td>${money(x.p)}<td>${money(amount(x))}`).join('')}</tbody><tfoot><tr><td colspan="2">Total<td colspan="2">${money(total(b))}</tfoot></table>`;

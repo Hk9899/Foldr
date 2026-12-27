@@ -76,6 +76,16 @@ api.post('/orders', async c => {
   });
   return reply(c);
 });
+// an order can be changed until it is paid, so sales that were counted never change
+api.put('/orders/:no', async c => {
+  const no = number(c), b = await body(c), { rows: [o] } = await db.query('select due from orders where no = $1', [no]);
+  if (!o) fail(404, 'Order not found.');
+  const { ok, err, value: v } = checkOrder(b, today(), o.due);
+  if (!ok) return c.json({ error: 'Not saved. Please fix the boxes marked in red.', err }, 400);
+  const r = await db.query('update orders set who = $2, tel = $3, due = $4, items = $5 where no = $1 and pay is null and not void', [no, v.who, v.tel, v.due, JSON.stringify(v.items)]);
+  if (!r.rowCount) fail(409, CHANGED);
+  return reply(c);
+});
 api.post('/orders/:no/step', async c => {
   const no = number(c), { from, to, pay } = await body(c), t = today();
   const r = to == 'ready' && from == 'received' ? await db.query(`update orders set st = 'ready' where no = $1 and st = 'received' and not void`, [no])

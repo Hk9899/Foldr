@@ -5,10 +5,13 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
+import android.provider.DocumentsContract;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -21,6 +24,8 @@ import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -28,7 +33,7 @@ import java.util.Map;
 public class Main extends Activity {
   // The records belong to this address. Changing it would hide every record already in the phone.
   static final String HOME = "https://foldr.invalid/";
-  static final int SAVE = 1, OPEN = 2;
+  static final int SAVE = 1, OPEN = 2, FOLDER = 3, KEEP = 7;
   WebView web;
   ValueCallback<Uri[]> chosen;
   String text;
@@ -78,6 +83,16 @@ public class Main extends Activity {
   @Override protected void onActivityResult(int code, int result, Intent data) {
     Uri u = result == RESULT_OK && data != null ? data.getData() : null;
     if (code == OPEN && chosen != null) { chosen.onReceiveValue(u == null ? null : new Uri[] { u }); chosen = null; }
+    if (code == FOLDER) {
+      String said = "cancel";
+      if (u != null) try {
+        getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        // a new mark for each choice, so files from before, or from another phone, are never replaced or removed
+        kept().edit().putString("folder", u.toString()).putString("mark", Long.toString(System.currentTimeMillis() / 1000, 36)).apply();
+        said = "ok";
+      } catch (Exception e) { said = "bad"; }
+      tell("phoneFolder", said);
+    }
     if (code == SAVE) {
       String said = "cancel";
       if (u != null) try {
@@ -90,6 +105,29 @@ public class Main extends Activity {
       text = null;
       web.evaluateJavascript("window.phoneSaved && phoneSaved('" + said + "')", null);
     }
+  }
+
+  SharedPreferences kept() { return getSharedPreferences("backup", MODE_PRIVATE); }
+  void tell(final String who, final String said) { runOnUiThread(new Runnable() { public void run() { web.evaluateJavascript("window." + who + " && " + who + "('" + said + "')", null); } }); }
+
+  // Writes the whole file under another name first, so a stop halfway never harms the last good one.
+  synchronized void backUp(String day, String body) throws Exception {
+    Uri tree = Uri.parse(kept().getString("folder", "")), dir = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+    String end = "-" + kept().getString("mark", "") + ".txt", name = "foldr-auto-" + day + end, half = "foldr-saving" + end;
+    Map<String, Uri> old = new HashMap<String, Uri>();
+    Cursor c = getContentResolver().query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)), new String[] { DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME }, null, null, null);
+    if (c == null) throw new IOException("no folder");
+    try { while (c.moveToNext()) { String n = c.getString(1); if (n != null && (n.equals(half) || n.startsWith("foldr-auto-") && n.endsWith(end))) old.put(n, DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))); } } finally { c.close(); }
+    if (old.containsKey(half)) DocumentsContract.deleteDocument(getContentResolver(), old.remove(half));
+    Uri file = DocumentsContract.createDocument(getContentResolver(), dir, "text/plain", half);
+    if (file == null) throw new IOException("no file");
+    OutputStream o = getContentResolver().openOutputStream(file, "w");
+    if (o == null) throw new IOException("no file");
+    try { o.write(body.getBytes("UTF-8")); } finally { o.close(); }
+    if (old.containsKey(name)) DocumentsContract.deleteDocument(getContentResolver(), old.remove(name));
+    DocumentsContract.renameDocument(getContentResolver(), file, name);
+    ArrayList<String> days = new ArrayList<String>(old.keySet()); Collections.sort(days);
+    for (int i = 0; i < days.size() - (KEEP - 1); i++) DocumentsContract.deleteDocument(getContentResolver(), old.get(days.get(i)));
   }
 
   // an open form closes first; the screens answer "true" when they did that
@@ -108,6 +146,23 @@ public class Main extends Activity {
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType(type); i.putExtra(Intent.EXTRA_TITLE, name);
         if (!go(i, SAVE)) web.evaluateJavascript("phoneSaved('bad')", null);
       } });
+    }
+    @JavascriptInterface public boolean hasFolder() { return kept().contains("folder"); }
+    // opens at Documents, because Android does not allow choosing Downloads
+    @JavascriptInterface public void pickFolder() {
+      runOnUiThread(new Runnable() { public void run() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        i.putExtra("android.provider.extra.INITIAL_URI", DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents"));
+        if (!go(i, FOLDER)) tell("phoneFolder", "bad");
+      } });
+    }
+    @JavascriptInterface public void autoSave(final String day, final String body) {
+      new Thread(new Runnable() { public void run() {
+        String said = "ok";
+        try { backUp(day, body); } catch (Exception e) { said = "bad"; }
+        tell("phoneAuto", said);
+      } }).start();
     }
     @JavascriptInterface public void copy(final String s) {
       runOnUiThread(new Runnable() { public void run() { ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Foldr", s)); } });

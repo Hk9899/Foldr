@@ -37,7 +37,7 @@ fieldset{border:0;margin:0;padding:0}legend{font-weight:600;padding:0 0 6px}
 .src{position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;opacity:0;pointer-events:none}
 .pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:8px}
 .pick button{display:grid;justify-items:center;align-content:center;gap:4px;padding:10px 2px;min-height:72px;font-size:15px;line-height:1.15;background:#fff;border-color:var(--line)}
-#fCat+.pick{grid-template-columns:repeat(3,1fr)}
+#fCat+.pick,.item>:first-child .pick{grid-template-columns:repeat(3,1fr)}
 .pick .ic{width:30px;height:30px;color:var(--blue)}
 .pick button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}.pick button[aria-pressed=true] .ic{color:#fff}
 .src:focus-visible+.pick{outline:3px solid var(--blue);outline-offset:3px;border-radius:12px}
@@ -61,6 +61,7 @@ nav a[aria-current]{background:#fff;color:var(--blue)}
 .figs strong{display:block;font-size:clamp(28px,4vw,40px);line-height:1.05;font-weight:750;letter-spacing:-.01em}
 
 /* the order list */
+#bFind{margin-bottom:12px}#bFound{justify-content:space-between;margin-bottom:4px}
 #bTabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-block:0 8px}
 #bTabs button{display:grid;align-content:center;justify-items:start;gap:0;min-height:76px;padding:8px 12px;line-height:1.15;text-align:left}
 #bTabs b{font-size:28px;font-weight:750;line-height:1}#bTabs .ic{width:28px;height:28px}
@@ -141,7 +142,7 @@ footer{border-top:1.5px solid var(--line);padding-block:20px 32px;font-size:16px
  .auto{display:none}
  .new{margin-bottom:20px}.figs{margin-bottom:20px;padding-bottom:22px}
 }
-@media(min-width:821px){#bClose,#fClose,.act .shutBill{display:none}.fields,form{max-width:560px}}
+@media(min-width:821px){#bills:not(.ed) #bClose,#fClose,.act .shutBill{display:none}.fields,form{max-width:560px}}
 @media(max-width:480px){
  /* report rows become small cards, so no amount is cut off on a phone */
  .tag table,.tag tbody,.tag tfoot{display:block}.tag thead{display:none}.tag tr{display:grid;grid-template-columns:auto 1fr auto;border-bottom:1.5px solid var(--line)}.tag tfoot tr{grid-template-columns:auto 1fr;border:0}.tag tr>*{border:0}.tag tbody td:first-child{grid-column:1/-1;padding-bottom:0}.tag tbody td:nth-child(3){text-align:left;white-space:normal}.tag tbody td:nth-child(3)::before{content:'× '}.tag tfoot td:last-child{text-align:right}
