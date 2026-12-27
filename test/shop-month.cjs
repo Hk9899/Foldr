@@ -55,9 +55,9 @@ test('twelve days in the shop, over a week and a month end', async () => {
     if (i == 5) { await spend(p, { cat: 'Salary', who: 'Asha', amt: '8000', from: 'bank' }); sp.push({ cat: 'Salary', amt: 800000, from: 'bank', day }); }
     const paid = k => orders.filter(o => !o.void && o.paidOn == day && o.pay == k).reduce((t, o) => t + o.sum, 0), spent = sp.filter(x => x.day == day && x.from == 'drawer').reduce((t, x) => t + x.amt, 0);
     await nav(p, 'bills'); await has(p, '#bFigs', rs(paid('Cash'))); await has(p, '#bFigs', rs(paid('UPI')));
-    await nav(p, 'daily'); await has(p, '#dTitle', 'Today, ');
+    await nav(p, 'daily'); await has(p, '#dTitle', 'Today');
     if (first) { await p.fill('#open', '500'); first = false; } else A.equal(await p.inputValue('#open'), (night / 100).toFixed(2), 'last night is filled in');
-    const should = night + paid('Cash') - spent, diff = [0, 0, -500, 1000][rnd(4)]; await has(p, '#tag .t:last-of-type, #tag dd.t', rs(should));
+    const should = night + paid('Cash') - spent, diff = [0, 0, -500, 1000][rnd(4)]; await has(p, '#dShould', rs(should));
     await p.fill('#count', String((should + diff) / 100)); await has(p, '#tag .big', diff ? rs(Math.abs(diff)) : 'All correct'); await has(p, '#dSaved', 'Saved.'); box[day] = diff; night = should + diff;
   }
   day = next(day, -1); const live = orders.filter(o => !o.void && o.paidOn);
@@ -78,7 +78,7 @@ test('twelve days in the shop, over a week and a month end', async () => {
 test('the app is left open over midnight', async () => {
   const p = await phone('2026-12-31'); await nav(p, 'daily'); await nav(p, 'bills'); await wake(p, '2027-01-01', 8);
   await p.click('#bGo'); A.equal(await p.inputValue('#bDue'), '2027-01-03', 'ready day counts from the new day'); await p.click('#bClose');
-  await nav(p, 'daily'); await has(p, '#dTitle', 'Today, Friday 1 January'); await nav(p, 'spending'); await has(p, '#sTitle', 'January 2027'); await p.click('#sGo'); A.equal(await p.inputValue('#fDate'), '2027-01-01'); await p.click('#fClose');
+  await nav(p, 'daily'); await has(p, '#dTitle', 'Today\nFriday 1 January'); await nav(p, 'spending'); await has(p, '#sTitle', 'January 2027'); await p.click('#sGo'); A.equal(await p.inputValue('#fDate'), '2027-01-01'); await p.click('#fClose');
   await nav(p, 'reports'); await has(p, '#rTitle', 'January 2027');
   // something half typed stays
   await nav(p, 'bills'); await p.click('#bGo'); await p.fill('#bWho', 'Half'); await p.fill('#bDue', '2027-01-09'); await wake(p, '2027-01-02', 8); A.equal(await p.inputValue('#bWho'), 'Half'); A.equal(await p.inputValue('#bDue'), '2027-01-09');
@@ -88,7 +88,7 @@ test('mistakes are put right: back a step, cancel, restore, edit, delete, undo',
   await p.click('#bill [data-s=ready]'); await p.click('#bill [data-p=Cash]'); await has(p, '#bFigs', rs(10000)); await p.click('#bill [data-s=back]'); await has(p, '#bFigs', '₹0.00'); await has(p, '#bill', 'Not paid yet');
   await p.click('#bill [data-p=UPI]'); await has(p, '#bill', 'Paid by UPI'); await p.click('#bill [data-v]'); await has(p, '#bill', 'Cancelled'); A(!(await p.innerText('#bFigs')).includes('100')); await p.click('#bill [data-v]'); await has(p, '#bFigs', rs(10000));
   await spend(p, { cat: 'Rent', amt: '900', from: 'bank' }); await p.click('[data-e]'); A.equal(await p.inputValue('#fFrom'), 'bank'); await p.click('#form [data-k=drawer]'); await p.click('#fSave'); await nav(p, 'daily'); await has(p, '#dSpent', '₹900.00');
-  await nav(p, 'spending'); await p.click('[data-x]'); await nav(p, 'daily'); await has(p, '#dSpent', 'Nothing yet'); await nav(p, 'spending'); await p.click('#undoB'); await has(p, '#sTitle', '₹900.00');
+  await nav(p, 'spending'); await p.click('[data-x]'); await nav(p, 'daily'); await has(p, '#dOut', '₹0.00'); await nav(p, 'spending'); await p.click('#undoB'); await has(p, '#sTitle', '₹900.00');
   // Android's back button
   await nav(p, 'daily'); await p.click('#dAdd'); await p.waitForSelector('#form:visible'); A.equal(await p.evaluate(() => goBack()), true); await p.waitForSelector('#daily:visible'); A.equal(await p.evaluate(() => goBack()), false); await nav(p, 'bills'); await p.click('#bGo'); await p.fill('#bWho', 'Typed'); A.equal(await p.evaluate(() => goBack()), true); await p.click('#bGo'); A.equal(await p.inputValue('#bWho'), 'Typed'); await p.click('#bClose'); await nav(p, 'spending'); await p.waitForSelector('#sGo:visible');
   // daily cash can be switched off and on, and nothing is lost
@@ -108,7 +108,7 @@ test('an order is changed, and found again', async () => {
   // a known phone number fills in the name, but not over a typed one
   await p.fill('#bTel', '9876543210'); A.equal(await p.inputValue('#bWho'), 'Half'); await p.fill('#bTel', ''); await p.fill('#bWho', ''); await p.fill('#bTel', '9876543210'); A.equal(await p.inputValue('#bWho'), 'Meena'); await p.fill('#bTel', '9876543211'); A.equal(await p.inputValue('#bWho'), ''); await p.click('#bClose');
   // paid when collected, then found many days later. The money is the changed total
-  await open(p, no, 'received'); await p.click('#bill [data-s=ready]'); await p.click('#bill [data-p=UPI]'); await has(p, '#bFigs', '₹230.00'); await nav(p, 'daily'); await has(p, '#tag', '+ ₹10.00');
+  await open(p, no, 'received'); await p.click('#bill [data-s=ready]'); await p.click('#bill [data-p=UPI]'); await has(p, '#bFigs', '₹230.00'); await nav(p, 'daily'); await has(p, '#dCash', '₹10.00');
   await wake(p, '2027-02-20'); await nav(p, 'bills'); for (const q of ['meen', '98765 43210', String(no)]) { await p.fill('#bFind', q); await has(p, '#bFound', '1 order found'); await has(p, '#bList', 'Collected 27 Dec 2026'); } A(await p.isHidden('#bTabs')); await pic('find-order');
   await p.click(`[data-o="${no}"]`); await has(p, '#bill', 'Paid by UPI'); await p.click('#bill [data-z]'); await p.fill('#bFind', 'nobody'); await has(p, '#bFound', 'No order found'); A.equal(await p.evaluate(() => goBack()), true); A(await p.isVisible('#bTabs')); await p.fill('#bFind', 'a'); await p.click('#bAll'); A.equal(await p.inputValue('#bFind'), '');
 });

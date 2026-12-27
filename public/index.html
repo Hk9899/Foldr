@@ -43,16 +43,22 @@
  </div>
 </div>
 <div id="daily" hidden>
- <div class="top"><h1 id="dTitle"></h1><div class="row"><button id="dPrev">Previous day</button><button id="dNext">Next day</button></div></div>
- <div class="two">
+ <div class="top"><button id="dPrev" aria-label="Previous day"><svg class="ic" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h1 id="dTitle"></h1><button id="dNext" aria-label="Next day"><svg class="ic" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
+ <div class="two" id="tag">
   <div class="fields">
-   <label for="open">Cash in the box this morning <small>We fill in last night's count. Change it if you took money out.</small><input id="open" inputmode="decimal" autocomplete="off"></label>
-   <div><b>Cash you spent</b><ul id="dSpent"></ul><button type="button" id="dAdd">Add cash you spent</button></div>
-   <label for="count">Cash in the box tonight <small>Count all the notes and coins. Type the total here.</small><input id="count" inputmode="decimal" autocomplete="off"></label>
+   <div class="sum2">
+    <label for="open"><span>Cash in the box this morning <small id="dHint"></small></span><input id="open" inputmode="decimal" autocomplete="off"></label>
+    <div><i class="ok">+</i><span>Customers paid in cash</span><b id="dCash"></b></div>
+    <div><i class="bad">−</i><span>Cash you spent</span><b id="dOut"></b><ul id="dSpent"></ul><button type="button" id="dAdd">Add cash you spent</button></div>
+    <div class="t"><i>=</i><span>Should be in the box</span><b id="dShould"></b></div>
+   </div>
+  </div>
+  <div class="wrap night">
+   <label for="count">At night, count the cash in the box <small>Count all notes and coins. Type the total here.</small><input id="count" inputmode="decimal" autocomplete="off"></label>
+   <div id="dRes" role="status" hidden></div>
    <p class="err" id="dErr" role="alert" hidden>Use only numbers, like 1200 or 1200.50. The box marked in red is not saved.</p>
    <small id="dSaved" role="status">Saves as you type.</small>
   </div>
-  <div class="wrap"><div class="tag" id="tag" aria-live="polite"></div></div>
  </div>
 </div>
 <div id="spending" class="shut" hidden>

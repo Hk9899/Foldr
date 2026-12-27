@@ -113,15 +113,19 @@ function draw() {
 function drawTag() {
   // a box cannot hold less than nothing, so one of the entries is wrong and "extra" would mislead
   const r = day(S, cur), d = r.diff, wrong = r.expected < 0;
-  $('tag').innerHTML = (wrong ? `<p class="big short">Please check</p><p>You spent ${money(r.drawer)} cash, but the box had only ${money(r.open + r.cash)}. Is "Cash in the box this morning" right? Or was something paid from the bank or UPI? Then change it in Spending.</p>` : `<p class="big ${d == null ? 'due' : d ? 'short' : ''}">${d == null ? money(r.expected) : d == 0 ? 'All correct' : money(Math.abs(d)) + (d < 0 ? ' missing' : ' extra')}</p><p>${d == null ? 'should be in the box tonight. Count the cash to check.' : d == 0 ? 'The cash in the box is right.' : d < 0 ? 'Did you spend cash and forget to add it in Spending?' : 'Did you forget to mark an order as paid in cash?'}</p>`) + `<dl><dt>Cash this morning<dd>${money(r.open)}<dt>Cash from bills<dd>+ ${money(r.cash)}<dt>Cash you spent<dd>− ${money(r.drawer)}<dt class="t">Should be in the box<dd class="t">${wrong ? 'Please check' : money(r.expected)}<dt>You counted<dd>${r.count == null ? 'Not yet' : money(r.count)}</dl>`;
+  $('dCash').textContent = money(r.cash); $('dOut').textContent = money(r.drawer); $('dShould').textContent = wrong ? 'Please check' : money(r.expected); $('dShould').className = wrong ? 'short' : '';
+  const [cls, big, tip] = wrong ? ['short', 'Please check', `You spent ${money(r.drawer)} cash, but the box had only ${money(r.open + r.cash)}. Is "Cash in the box this morning" right? Or was something paid from the bank or UPI? Then change it in Spending.`]
+    : d == 0 ? ['', 'All correct', 'The cash in the box is right.'] : d < 0 ? ['short', money(-d) + ' missing', 'Did you spend cash and forget to add it here?'] : ['short', money(d) + ' extra', 'Did you forget to mark an order as paid in cash?'];
+  $('dRes').hidden = d == null && !wrong; $('dRes').innerHTML = `<p class="big ${cls}">${big}</p><p>${tip}</p>`;
 }
 function drawDaily() {
   if (cur < S.from) return older(cur);
-  $('dTitle').textContent = (cur == today() ? 'Today, ' : '') + fmt(cur, { weekday: 'long', day: 'numeric', month: 'long' });
+  $('dTitle').innerHTML = cur == today() ? `Today<small>${fmt(cur, { weekday: 'long', day: 'numeric', month: 'long' })}</small>` : `${fmt(cur, { weekday: 'long' })}<small>${fmt(cur, { day: 'numeric', month: 'long', year: 'numeric' })}</small>`;
   $('dNext').disabled = cur >= today(); const r = day(S, cur);
+  $('dHint').textContent = Object.keys(S.days).some(k => k < cur && S.days[k].count != null) ? "Filled in from the last count. Change it if you took money out." : 'Count it before the first customer.';
   for (const f of F) { $(f).value = plain(r[f]); $(f).removeAttribute('aria-invalid'); }
   const l = S.spend.filter(x => x.date == cur && x.from == 'drawer');
-  $('dSpent').innerHTML = l.map(x => `<li><span>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}${x.note ? '. ' + esc(x.note) : ''}</span><b>${money(x.amt)}</b></li>`).join('') || '<li><span>Nothing yet.</span></li>';
+  $('dSpent').innerHTML = l.map(x => `<li><span>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}${x.note ? '. ' + esc(x.note) : ''}</span><b>${money(x.amt)}</b></li>`).join('');
   $('dErr').hidden = true; drawTag();
 }
 function drawSpend() {
