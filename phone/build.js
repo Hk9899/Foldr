@@ -9,7 +9,7 @@ let h = readFileSync(here('../public/index.html'), 'utf8');
 h = swap(h, '<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">`);
 h = swap(h, 'src="main.js"', 'src="app.js"');
 h = swap(h, '<button id="out">Log out</button>', '<button id="out" hidden>Log out</button>');
-if (process.env.VERSION) h = swap(h, '</footer>', `<p>Foldr version ${process.env.VERSION}</p></footer>`);
+if (process.env.VERSION) h = swap(h, '<p id="ver" hidden></p>', `<p id="ver">Foldr version ${process.env.VERSION}</p>`);
 h = swap(h, '<div id="put">', `<div id="safe"><b>Keep your records safe</b><p>All records are only in this phone. Save a backup every week. <span id="safeWhen"></span></p>
  <div class="row"><button id="safeSave">Save backup</button><button id="safeBack">Bring back a backup</button><button id="safeUndo" hidden>Undo the last backup change</button></div>
  <input type="file" id="safeFile" accept=".txt,text/plain" aria-label="Backup file" hidden>

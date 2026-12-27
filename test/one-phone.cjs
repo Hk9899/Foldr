@@ -11,7 +11,7 @@ const Q = '.item label:nth-of-type(3) input', P = '.item label:nth-of-type(4) in
   const pic = (p, n) => out && p.screenshot({ path: `${out}/${n}.png` });
   const has = (p, s, t) => p.waitForFunction(([s, t]) => document.querySelector(s)?.innerText.includes(t), [s, t]);
   const order = async (p, who, q, price) => { await p.click('#bGo'); await p.fill('#bWho', who); await p.fill(Q, q); await p.fill(P, price); await p.click('#bSave'); await has(p, '#bill', who); };
-  const backup = async p => { const [d] = await Promise.all([p.waitForEvent('download'), p.click('#safeSave')]); A(/^foldr-backup-\d{4}-\d\d-\d\d\.txt$/.test(d.suggestedFilename())); return d.path(); };
+  const backup = async p => { const [d] = await Promise.all([p.waitForEvent('download'), p.click('#gear').then(() => p.click('#safeSave'))]); A(/^foldr-backup-\d{4}-\d\d-\d\d\.txt$/.test(d.suggestedFilename())); return d.path(); };
   try {
     const [p, c] = await phone(); await p.waitForSelector('#bGo:visible'); A(await p.isHidden('#login')); A(await p.isHidden('#out'));
     await order(p, 'Meena', '3', '20'); await order(p, 'Arjun', '2', '40');
@@ -19,7 +19,7 @@ const Q = '.item label:nth-of-type(3) input', P = '.item label:nth-of-type(4) in
     await p.click('[data-s=ready]'); await p.click('[data-s=collected][data-p=Cash]'); await has(p, '#bFigs', '₹80');
     // petrol paid from the cash box is added in Daily cash and shows there
     await p.click('nav a[href="#daily"]'); await p.fill('#open', '1000'); await p.click('#dAdd'); await p.waitForSelector('#form:visible'); await p.fill('#fAmt', '500');
-    A(await p.isVisible('nav')); await p.focus('#fAmt'); await p.setViewportSize({ width: 390, height: 430 }); await p.waitForFunction(() => document.body.classList.contains('kb')); A(await p.isHidden('nav')); await pic(p, '5-keypad'); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForSelector('nav:visible'); await pic(p, '6-petrol');
+    A(await p.isHidden('nav')); A(await p.locator('#fSave').evaluate(e => e.getBoundingClientRect().bottom <= innerHeight), 'the save button is in view'); await p.focus('#fAmt'); await p.setViewportSize({ width: 390, height: 430 }); await p.waitForFunction(() => document.body.classList.contains('kb')); await pic(p, '5-keypad'); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForFunction(() => !document.body.classList.contains('kb')); await pic(p, '6-petrol');
     await p.click('#fSave'); await has(p, '#dSpent', 'Petrol'); await has(p, '#dOut', '₹500'); await has(p, '#tag', '₹580');
     await p.fill('#open', '100'); await p.fill('#count', '1000'); await has(p, '#tag', 'the box had only ₹180'); A(!/extra|-₹/.test(await p.innerText('#tag')), 'no impossible amount'); await p.locator('#tag').scrollIntoViewIfNeeded(); await pic(p, '10-check'); await p.fill('#count', ''); await p.fill('#open', '1000'); await has(p, '#tag', '₹580'); await p.evaluate(() => scrollTo(0, 0)); await pic(p, '7-daily');
     await p.click('nav a[href="#spending"]'); await p.click('#sGo'); await p.fill('#fAmt', '20'); await p.click('#fSave'); await has(p, '#form', 'Choose where the money came from'); await pic(p, '8-choose'); await p.click('[data-k=bank]'); A(!(await p.innerText('#form')).includes('Choose where')); await p.click('#fSave'); await has(p, '#list', 'bank or UPI'); await p.click('nav a[href="#bills"]'); await p.click('#bGo'); await pic(p, '9-new-order'); await p.click('#bClose');
@@ -35,10 +35,10 @@ const Q = '.item label:nth-of-type(3) input', P = '.item label:nth-of-type(4) in
     const file = await backup(q); await has(q, '#safeWhen', 'today'); await q.locator('#safe').scrollIntoViewIfNeeded(); await pic(q, '2-backup');
     const [n] = await phone(); await n.waitForSelector('#bGo:visible'); await order(n, 'New phone', '1', '5');
     await n.setInputFiles('#safeFile', { name: 'x.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await has(n, '#safeSaid', 'not a Foldr backup');
-    await n.setInputFiles('#safeFile', file); await has(n, '#safeText', '4 orders'); await n.locator('#safeYes').scrollIntoViewIfNeeded(); await pic(n, '3-bring-back');
-    await Promise.all([n.waitForEvent('load'), n.click('#safeYes')]); await has(n, '#bList', 'Full'); await has(n, '#bFigs', '₹80');
-    await Promise.all([n.waitForEvent('load'), n.click('#safeUndo')]); await has(n, '#bList', 'New phone'); A(!(await n.innerText('#bList')).includes('Meena'));
-    await Promise.all([n.waitForEvent('load'), n.click('#safeUndo')]); await has(n, '#bList', 'Meena');
+    await n.setInputFiles('#safeFile', file); await has(n, '#safeText', '4 orders'); await n.click('#gear'); await n.locator('#safeYes').scrollIntoViewIfNeeded(); await pic(n, '3-bring-back');
+    await Promise.all([n.waitForEvent('load'), n.click('#gear').then(() => n.click('#safeYes'))]); await has(n, '#bList', 'Full'); await has(n, '#bFigs', '₹80');
+    await Promise.all([n.waitForEvent('load'), n.click('#gear').then(() => n.click('#safeUndo'))]); await has(n, '#bList', 'New phone'); A(!(await n.innerText('#bList')).includes('Meena'));
+    await Promise.all([n.waitForEvent('load'), n.click('#gear').then(() => n.click('#safeUndo'))]); await has(n, '#bList', 'Meena');
     // a new version arrives by itself, and records stay
     await n.waitForFunction(() => navigator.serviceWorker.controller); fs.appendFileSync('public/style.css', '\n/*x*/'); try { build(); } finally { fs.writeFileSync('public/style.css', fs.readFileSync('public/style.css', 'utf8').replace('\n/*x*/', '')); }
     await Promise.all([n.waitForEvent('load'), n.evaluate(() => navigator.serviceWorker.getRegistration().then(r => { r.update(); }))]); await has(n, '#bList', 'Meena'); A.equal(await n.evaluate(async () => (await caches.keys()).length), 1);
@@ -49,13 +49,13 @@ const Q = '.item label:nth-of-type(3) input', P = '.item label:nth-of-type(4) in
     await a.addInitScript(() => { window.got = []; window.say = 'ok'; window.Phone = { save: (...x) => { got.push(x); setTimeout(() => phoneSaved(say)); }, copy: x => { got.push(['copy', x]); }, print: x => { got.push([x]); } }; });
     await a.goto(U); await a.waitForSelector('#bGo:visible'); A(await a.isHidden('#put')); A.equal(await a.evaluate(() => navigator.serviceWorker.getRegistrations().then(l => l.length)), 0);
     await order(a, 'Divya', '2', '30'); await a.click('#bill [data-more]'); await a.click('#bill [data-c]'); await has(a, '#bill [data-c]', 'Copied');
-    await a.evaluate(() => window.say = 'cancel'); await a.click('#safeSave'); await has(a, '#safeWhen', 'No backup yet');
-    await a.evaluate(() => window.say = 'ok'); await a.click('#safeSave'); await has(a, '#safeWhen', 'today'); await has(a, '#safeSaid', 'Backup saved');
+    await a.evaluate(() => window.say = 'cancel'); await a.click('#gear').then(() => a.click('#safeSave')); await has(a, '#safeWhen', 'No backup yet');
+    await a.evaluate(() => window.say = 'ok'); await a.click('#gear').then(() => a.click('#safeSave')); await has(a, '#safeWhen', 'today'); await has(a, '#safeSaid', 'Backup saved');
     await a.click('nav a[href="#reports"]'); await a.click('#rCsv'); await a.click('#rPrint');
     const got = await a.evaluate(() => window.got); A.deepEqual(got.map(x => x[0].replace(/-\d[\d-]*(to[\d-]+)?/, '#')), ['copy', 'foldr-backup#.txt', 'foldr-backup#.txt', 'foldr#.csv', 'foldr-records#']); A(got[0][1].includes('Divya') && !got[0][1].includes('http')); A.equal(JSON.parse(got[2][2]).bills.length, 1);
     A((await a.textContent('#recs')).includes('Divya')); A(await a.isHidden('#recs')); if (out) await a.pdf({ path: out + '/records.pdf', preferCSSPageSize: true });
     for (const w of [320, 390, 1280]) { await n.setViewportSize({ width: w, height: 800 }); A(await n.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits ' + w); }
-    A.deepEqual(await n.$$eval('#safe button', a => a.filter(x => x.offsetParent && x.getBoundingClientRect().height < 44).map(x => x.id)), []);
+    await n.click('#gear'); A.deepEqual(await n.$$eval('#safe button', a => a.filter(x => x.offsetParent && x.getBoundingClientRect().height < 44).map(x => x.id)), []);
     A.deepEqual(errs.filter(e => !/QuotaExceeded|full/.test(e)), []); console.log('ok');
   } catch (e) { console.error(errs); throw e; } finally { await b.close(); srv.close(); fs.rmSync(dir, { recursive: true }); }
 })().catch(e => { console.error(e); process.exit(1); });

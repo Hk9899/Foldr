@@ -28,6 +28,8 @@ const trouble = e => { console.error(e); say('That did not work. Please try agai
 $('safeSave').addEventListener('click', () => save().catch(trouble));
 
 let ready;
+// the records that came back are shown first
+const again = () => { location.hash = 'bills'; location.reload(); };
 $('safeBack').addEventListener('click', () => { $('safeFile').value = ''; $('safeFile').click(); });
 $('safeFile').addEventListener('change', async e => {
   $('safeSaid').textContent = ''; $('safeAsk').hidden = true;
@@ -39,8 +41,8 @@ $('safeFile').addEventListener('change', async e => {
 });
 $('safeNo').addEventListener('click', () => { ready = null; $('safeAsk').hidden = true; });
 // what was in the phone is kept, so a wrong backup can be undone
-$('safeYes').addEventListener('click', () => use(['shop'], ({ shop = empty() }) => ({ put: { shop: ready.S, before: shop, backup: ready.saved } })).then(() => location.reload(), trouble));
-$('safeUndo').addEventListener('click', () => use(['shop', 'before'], ({ shop, before }) => ({ put: { shop: before, before: shop } })).then(() => location.reload(), trouble));
+$('safeYes').addEventListener('click', () => use(['shop'], ({ shop = empty() }) => ({ put: { shop: ready.S, before: shop, backup: ready.saved } })).then(again, trouble));
+$('safeUndo').addEventListener('click', () => use(['shop', 'before'], ({ shop, before }) => ({ put: { shop: before, before: shop } })).then(again, trouble));
 
 // a new version is loaded in the background and used at once, unless something is half typed
 if ('serviceWorker' in navigator && !window.Phone) {
@@ -74,7 +76,7 @@ if (canAuto) {
 
 const { shop, backup, asked } = await use(['shop', 'backup', 'asked']).catch(() => ({}));
 show().catch(() => {});
-const safe = () => $('safe').scrollIntoView();
+const safe = () => { location.hash = 'settings'; };
 if (shop?.bills.length && !(backup > add(today(), -7))) say('Save a backup, so nothing is lost if the phone breaks.', 'Show me', safe);
 // told once, when there is something to keep
 else if (canAuto && shop?.bills.length && !asked && !Phone.hasFolder()) { say('Foldr can save a backup by itself every day.', 'Show me', safe); use(['asked'], () => ({ put: { asked: true } })).catch(quiet); }

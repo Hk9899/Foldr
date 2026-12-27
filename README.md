@@ -16,7 +16,7 @@ Needs Node.js 22 or newer and PostgreSQL.
 There is no way yet to move records from the first to the second.
 
 ## Everyday care, one phone
-- **Back up:** at the bottom of every screen, "Save backup" makes a file. Keep it outside the phone. "Bring back a backup" reads it, on this phone or a new one.
+- **Back up:** in Settings, "Save backup" makes a file. Keep it outside the phone. "Bring back a backup" reads it, on this phone or a new one.
 - **Automatic backup (Android app):** "Turn on automatic backup" asks for a folder once. After that the app saves `foldr-auto-<day>-<mark>.txt` there when it is opened or left and something changed, and keeps the last 7 days. These files stay when the app is removed, but not when the phone is lost.
 - Removing the app, or clearing its data, erases the records. Only a backup brings them back.
 - **PDF:** Reports, "Save as PDF" makes a file with the week's or month's totals, all orders and all spending.

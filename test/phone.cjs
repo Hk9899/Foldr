@@ -37,7 +37,7 @@ const env = { ...process.env, PORT, APP_URL: U, BETTER_AUTH_SECRET: 'x'.repeat(4
     await fill(p, 'Ravi', '2'); A.equal(await p.inputValue(P), '20', 'last price comes back');
     let lost = true; await p.route('**/api/orders?*', async r => { if (lost) { lost = false; await r.fetch(); await r.abort(); } else await r.continue(); });
     await p.click('#bSave'); await has(p, '#msg', 'No internet'); await p.click('#bSave'); await has(p, '#bill', 'Order no. 2'); A(/2\s*Not ready/.test(await p.innerText('#bTabs')));
-    await p.click('[data-o="1"]'); await has(p, '#bill', 'Meena & <b>'); await pic(p, '3-order');
+    await p.click('#bill .x'); await p.click('[data-o="1"]'); await has(p, '#bill', 'Meena & <b>'); await pic(p, '3-order');
     // a second phone sees the change
     const [p2] = await phone(); await login(p2); A(/2\s*Not ready/.test(await p2.innerText('#bTabs')));
     await p.click('[data-s=ready]'); await has(p, '#bill', 'Tell customer');
@@ -49,13 +49,13 @@ const env = { ...process.env, PORT, APP_URL: U, BETTER_AUTH_SECRET: 'x'.repeat(4
     // spending
     await nav(p, 'spending'); await p.click('#sGo'); await p.click('#fSave'); A.equal(await p.locator('#form [aria-invalid=true]').count(), 2);
     await p.fill('#fAmt', '15'); await p.click('[data-k=Supplies]'); await p.click('[data-k=drawer]'); await pic(p, '5-add-spending'); await p.click('#fSave'); await has(p, '#sTitle', '₹15'); await pic(p, '5-spending');
-    await p.click('[data-x]'); await has(p, '#undo', 'Undo'); await p.click('#undoB'); await has(p, '#list', 'Supplies');
+    await p.click('[data-e]'); await p.click('#fDel'); await has(p, '#undo', 'Undo'); await p.click('#undoB'); await has(p, '#list', 'Supplies');
     await p.click('[data-e]'); await p.fill('#fAmt', '25'); await p.click('#fSave'); await has(p, '#sTitle', '₹25');
     // daily cash saves by itself, also when leaving at once
     await nav(p, 'daily'); await p.fill('#open', '1000'); await p.fill('#count', '1025'); await has(p, '#tag', '₹10 missing'); await has(p, '#dSaved', 'Saved.'); await p.fill('#count', '1035'); await nav(p, 'reports'); await p.waitForTimeout(900);
     await p.reload(); await has(p, '#sum', 'Cash missing or extra'); await nav(p, 'daily'); A.equal(await p.inputValue('#count'), '1035'); await has(p, '#tag', 'All correct'); await pic(p, '4-daily-cash');
     await p.fill('#count', 'abc'); A(await p.isVisible('#dErr')); await p.fill('#count', '1035'); await has(p, '#dSaved', 'Saved.');
-    await p.click('#dTog'); await p.waitForSelector('#bills:visible'); A(await p.isHidden('nav a[href="#daily"]')); await p.click('#dTog'); await p.waitForSelector('nav a[href="#daily"]:visible');
+    await p.click('#gear'); await p.click('#dTog'); await p.waitForSelector('nav a[href="#daily"]', { state: 'hidden' }); await p.click('#gear'); await p.click('#dTog'); await p.waitForSelector('nav a[href="#daily"]:visible');
     // reports, older months, and the file
     await nav(p, 'reports'); const f = await p.innerText('#figs'); A(f.includes('₹60') && f.includes('₹25') && f.includes('₹35'), f); await pic(p, '6-reports');
     const [d] = await Promise.all([p.waitForEvent('download'), p.click('#rCsv')]); const csv = require('fs').readFileSync(await d.path(), 'utf8'); A(csv.includes('"Total","60.00","0.00","25.00","35.00","0.00"') && csv.includes('"Meena & <b>","1","60.00"'), csv);
@@ -67,14 +67,14 @@ const env = { ...process.env, PORT, APP_URL: U, BETTER_AUTH_SECRET: 'x'.repeat(4
     await p.fill('#bWho', ''); await Promise.all([p.waitForNavigation(), p.click('#msg button')]); await p.waitForSelector('#bGo:visible'); v = 'newer';
     await Promise.all([p.waitForNavigation(), p.evaluate(() => dispatchEvent(new Event('online')))]); await p.waitForSelector('#bGo:visible');
     // every screen fits small and large phones, and computers
-    for (const w of [320, 390, 1280]) for (const h of ['bills', 'daily', 'spending', 'reports']) {
-      await p.setViewportSize({ width: w, height: 800 }); await nav(p, h);
+    for (const w of [320, 390, 1280]) for (const h of ['bills', 'daily', 'spending', 'reports', 'settings']) {
+      await p.setViewportSize({ width: w, height: 800 }); await p.click(`header a[href="#${h}"]`); await p.waitForSelector(`#${h}:visible`);
       A.deepEqual(await p.evaluate(() => [document.documentElement.scrollWidth > innerWidth, [...document.querySelectorAll('button,a,input,select')].filter(e => e.offsetParent && !e.matches('.src') && e.getBoundingClientRect().height < 44).map(e => e.id || e.textContent), [...document.querySelectorAll('.scroll')].some(e => e.scrollWidth > e.clientWidth)]), [false, [], false], w + ' ' + h);
     }
     await p.setViewportSize({ width: 390, height: 844 }); await nav(p, 'bills'); await p.evaluate(() => scrollTo(0, 0)); await p.evaluate(() => scrollTo(0, 1e6)); await pic(p, '7-home-screen');
     const m = await (await p.request.get(U + '/manifest.webmanifest')).json(); for (const i of m.icons) A.equal((await p.request.get(U + '/' + i.src)).status(), 200);
     A.equal((await p.request.get(U + '/main.js')).headers()['cache-control'], 'no-cache'); for (const x of ['/db.js', '/.env', '/schema.sql', '/../app.js']) A.equal((await p.request.get(U + x)).status(), 404, x);
-    await p.click('#out'); await p.waitForSelector('#login:visible'); A.equal((await p.request.get(U + '/api/state')).status(), 401);
+    await p.click('#gear'); await p.click('#out'); await p.waitForSelector('#login:visible'); A.equal((await p.request.get(U + '/api/state')).status(), 401);
     let last; for (let i = 0; i < 8; i++) last = await p.request.post(U + '/api/auth/sign-in/email', { headers: { origin: U }, data: { email: 'owner@example.com', password: 'guess' + i } }); A.equal(last.status(), 429, 'guessing is slowed down');
     A.deepEqual(errs, []); console.log('ok');
   } catch (e) { for (const x of b.contexts()) for (const q of x.pages()) console.log('--', (await q.innerText('body').catch(() => '')).slice(0, 900)); console.log('FAIL', e.stack.slice(0, 1500), errs); process.exitCode = 1; }

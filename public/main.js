@@ -1,7 +1,7 @@
 import { add, addM, amount, billTable, billText, checkOrder, checkSpend, day, esc, find, fmt, isKg, ITEMS, label, money, nice, paid, parse, plain, qty, range, readyText, report, SERVICES, short, signed, sum, telBad, todayIn, total, wa, WHO } from './rules.js';
 
 const $ = i => document.getElementById(i), on = (i, f, e = 'click') => $(i).addEventListener(e, f);
-const SCREENS = ['bills', 'daily', 'spending', 'reports'], F = ['open', 'count'];
+const SCREENS = ['bills', 'daily', 'spending', 'reports', 'settings'], F = ['open', 'count'];
 let S, version, busy = false;
 const today = () => todayIn(S.tz), uid = () => crypto.randomUUID();
 
@@ -19,7 +19,8 @@ addEventListener('click', e => {
   const s = b.parentNode.previousElementSibling; s.value = b.dataset.k; s.dispatchEvent(new Event('change', { bubbles: true }));
 });
 // on phones the form opens over the list
-function openForm(i, open) { if (open) say(''); $(i).classList.toggle('shut', !open); if (matchMedia('(max-width:820px)').matches) scrollTo(0, 0); }
+function openForm(i, open) { if (open) say(''); $(i).classList.toggle('shut', !open); if (small()) scrollTo(0, 0); }
+const small = () => matchMedia('(max-width:820px)').matches;
 
 // while the phone's keypad is open there is no room for the bottom buttons
 let tall = 0, wide = 0;
@@ -73,10 +74,10 @@ async function older(d) {
 const typing = () => busy || Object.keys(pend).length || [$('bWho'), $('bTel'), $('fAmt'), $('fWho'), $('fNote'), ...document.querySelectorAll('.item label:nth-of-type(3) input')].some(x => x.value) || F.includes(document.activeElement.id);
 function newVersion() { if (typing()) say('A new version of Foldr is ready.', 'Update now', () => location.reload()); else location.reload(); }
 
-function showLogin() { $('wait').hidden = true; $('login').hidden = false; for (const i of SCREENS) $(i).hidden = true; $('foot2').hidden = $('dTog').hidden = true; document.querySelector('nav').hidden = true; }
+function showLogin() { $('wait').hidden = true; $('login').hidden = false; for (const i of SCREENS) $(i).hidden = true; $('gear').hidden = true; document.querySelector('nav').hidden = true; }
 async function start() {
   try { take(await call('GET', '/state')); } catch (e) { if (e.net || e.status) { $('wait').textContent = e.message; say(e.message, 'Try again', start); } return; }
-  $('wait').hidden = $('login').hidden = true; $('foot2').hidden = $('dTog').hidden = false; document.querySelector('nav').hidden = false;
+  $('wait').hidden = $('login').hidden = true; $('gear').hidden = false; document.querySelector('nav').hidden = false;
   if (!$('items').children.length) addItem();
   document.querySelectorAll('[data-pick]').forEach(pick);
   if (!$('bDue').value) $('bDue').value = add(today(), 2);
@@ -107,8 +108,8 @@ function draw() {
   $('dTog').setAttribute('aria-checked', S.daily);
   document.querySelector('nav a[href="#daily"]').hidden = !S.daily;
   const v = shownScreen();
-  for (const i of SCREENS) { $(i).hidden = i != v; const l = document.querySelector(`nav a[href="#${i}"]`); i == v ? l.setAttribute('aria-current', 'page') : l.removeAttribute('aria-current'); }
-  ({ bills: drawBills, daily: drawDaily, spending: drawSpend, reports: drawReport })[v]();
+  for (const i of SCREENS) { $(i).hidden = i != v; const l = document.querySelector(`header a[href="#${i}"]`); i == v ? l.setAttribute('aria-current', 'page') : l.removeAttribute('aria-current'); }
+  ({ bills: drawBills, daily: drawDaily, spending: drawSpend, reports: drawReport })[v]?.();
 }
 function drawTag() {
   // a box cannot hold less than nothing, so one of the entries is wrong and "extra" would mislead
@@ -133,14 +134,15 @@ function drawSpend() {
   const l = S.spend.filter(x => x.date.slice(0, 7) == mon.slice(0, 7)).sort((a, b) => b.date.localeCompare(a.date));
   $('sTitle').innerHTML = `${money(sum(l, x => x.amt))}<small>spent in ${fmt(mon, { month: 'long', year: 'numeric' })}</small>`;
   $('sNext').disabled = addM(mon, 1) > today();
-  $('list').innerHTML = l.map(x => `<li>${ic(PIC[x.cat])}<b>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}</b><b>${money(x.amt)}</b><small>${fmt(x.date, { day: 'numeric', month: 'short' })}, ${x.from == 'bank' ? 'bank or UPI' : 'cash box'}${x.note ? '. ' + esc(x.note) : ''}</small><span class="row"><button data-e="${x.id}" aria-label="Edit ${esc(x.cat + ' ' + x.who)}">Edit</button><button data-x="${x.id}" aria-label="Delete ${esc(x.cat + ' ' + x.who)}">Delete</button></span></li>`).join('') || '<li>No spending recorded this month.</li>';
+  $('list').innerHTML = l.map(x => `<li>${ic(PIC[x.cat])}<b>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}</b><b>${money(x.amt)}</b><small>${fmt(x.date, { day: 'numeric', month: 'short' })}, ${x.from == 'bank' ? 'bank or UPI' : 'cash box'}${x.note ? '. ' + esc(x.note) : ''}</small><button data-e="${x.id}" aria-label="Edit ${esc(x.cat + ' ' + x.who)}">${ic('go')}</button></li>`).join('') || none('cash', 'No spending this month', 'Tap Add spending when you pay for something.');
   $('undo').innerHTML = gone ? 'Entry deleted. <button id="undoB">Undo</button>' : '';
 }
+const none = (k, t, tip) => `<li class="none">${ic(k)}<b>${t}</b><span>${tip}</span></li>`;
 function whoField() { const l = WHO[$('fCat').value]; $('whoL').hidden = !l; $('whoL').firstChild.textContent = l || ''; }
 let spendKey = uid();
 function form(x) {
   edit = x?.id || null; spendKey = uid(); $('fCat').value = x?.cat || 'Rent'; $('fWho').value = x?.who || ''; $('fAmt').value = short(x?.amt); $('fDate').value = x?.date || today(); $('fFrom').value = x?.from || ''; $('fNote').value = x?.note || '';
-  $('fTitle').textContent = $('fSave').textContent = x ? 'Save changes' : 'Add spending'; $('fCancel').hidden = !x; $('fErr').hidden = true; for (const i of ['fWho', 'fAmt', 'fDate']) mark($(i), ''); whoField(); pick($('fCat')); pick($('fFrom')); for (const i of ['fCat', 'fFrom']) mark($(i).nextElementSibling, '');
+  $('fTitle').textContent = $('fSave').textContent = x ? 'Save changes' : 'Add spending'; $('fCancel').hidden = $('fDel').hidden = !x; $('fClose').hidden = !!x; $('fDel').dataset.x = x?.id || ''; $('fErr').hidden = true; for (const i of ['fWho', 'fAmt', 'fDate']) mark($(i), ''); whoField(); pick($('fCat')); pick($('fFrom')); for (const i of ['fCat', 'fFrom']) mark($(i).nextElementSibling, '');
 }
 let rep, col;
 // on a phone a report line shows only its name and result; a tap opens the rest. Opened lines stay open when the screen is drawn again
@@ -207,8 +209,10 @@ function check(list, box, extra = '') {
   box.textContent = extra || (bad.length ? 'Not saved. Please fix the ' + (bad.length == 1 ? 'box' : bad.length + ' boxes') + ' marked in red.' : ''); box.hidden = !box.textContent;
   bad[0]?.[0].focus(); bad[0]?.[0].scrollIntoView({ block: 'center' }); return !bad.length && !extra;
 }
-const toBill = () => $('bill').scrollIntoView({ block: matchMedia('(max-width:820px)').matches ? 'start' : 'nearest' });
-const shutBill = () => { shown = null; drawBills(); $($('bFind').value ? 'bFind' : 'bTabs').scrollIntoView({ block: 'nearest' }); };
+// on phones an open order has the whole screen; closing it goes back to the same place in the list
+let listY = 0;
+const toBill = () => small() ? scrollTo(0, 0) : $('bill').scrollIntoView({ block: 'nearest' });
+const shutBill = () => { shown = null; drawBills(); if (small()) scrollTo(0, listY); else $($('bFind').value ? 'bFind' : 'bTabs').scrollIntoView({ block: 'nearest' }); };
 let made = 0;
 function addItem() {
   const k = 'i' + made++, o = a => a.map(x => `<option>${x}`).join('');
@@ -252,12 +256,13 @@ let ord = null, draft;
 function editOrder(b) {
   if (!ord) draft = { who: $('bWho').value, tel: $('bTel').value, due: $('bDue').value, pay: $('bPay').value, items: typed() };
   if (b) ord = { no: b.no, due: b.due }; else ord = null;
-  $('bills').classList.toggle('ed', !!b); $('bTitle').textContent = b ? 'Change order ' + b.no : 'New order'; $('bClose').textContent = b ? 'Cancel' : 'Back to orders'; $('bPay').parentNode.hidden = !!b;
+  $('bills').classList.toggle('ed', !!b); $('bTitle').textContent = b ? 'Change order ' + b.no : 'New order'; $('bClose').textContent = b ? 'Cancel' : 'Back'; $('bPay').parentNode.hidden = !!b;
   fillOrder(b ? { ...b, pay: '', items: b.items.map(x => { const [g, s] = x.s.split(', '); return { g, v: SERVICES.find(v => v.toLowerCase() == s), q: String(x.u ? x.q / 1000 : x.q), p: short(x.p) }; }) } : draft);
 }
 function closeOrder() { const was = ord; if (was) editOrder(null); openForm('bills', false); if (was) { drawBills(); toBill(); } }
 // the one-phone Foldr has no website for bills, so the bill goes as text
 const link = b => S.local ? '' : location.origin + '/b/' + b.token;
+let hung = null;
 function drawBills() {
   drawDays();
   if (tab == 'collected' && cur < S.from) return older(cur);
@@ -268,18 +273,21 @@ function drawBills() {
   $('bTabs').hidden = !!q; $('bFound').hidden = !q; if (q) $('bFound').firstChild.textContent = !hits.length ? 'No order found.' : hits.length > 50 ? `${hits.length} orders found. The newest 50 are here.` : hits.length + (hits.length == 1 ? ' order found' : ' orders found');
   $('bDay').hidden = tab != 'collected' || !!q; $('bNext').disabled = cur >= t;
   $('bDayT').textContent = (cur == t ? 'Today' : nice(cur)) + ': cash ' + money(paid(S, cur, 'Cash')) + ', UPI ' + money(paid(S, cur, 'UPI'));
-  const b = S.bills.find(x => x.no == shown) || l[0]; $('bill').hidden = !b; $('bill').classList.toggle('auto', shown == null);
+  const b = S.bills.find(x => x.no == shown) || l[0]; $('bill').hidden = !b; $('bill').classList.toggle('auto', shown == null); $('bills').classList.toggle('one', shown != null);
+  $('bill').classList.toggle('drop', shown != null && shown != hung); hung = shown;
   if (b) {
     const step = b.void ? 'Cancelled, not counted in sales' : b.st == 'received' ? 'Not ready yet. Promised for ' + nice(b.due) : b.st == 'ready' ? 'Ready to collect' : 'Collected on ' + nice(b.done);
     const go = b.void ? '' : b.st == 'received' ? '<button class="main" data-s="ready">Clothes are ready</button>'
       : b.st == 'ready' ? `<a class="main" data-m href="${esc(wa(b, readyText(b)))}" target="_blank" rel="noopener">${b.told ? 'Send ready message again' : 'Tell customer: clothes are ready'}</a>` + (b.told ? `<p>Message opened on ${nice(b.told)}.</p>` : '') + (b.pay ? '<button class="pay" data-s="collected">Collected</button>' : `<button class="pay" data-s="collected" data-p="Cash">${ic('cash')}Collected, paid cash</button><button class="pay" data-s="collected" data-p="UPI">${ic('upi')}Collected, paid UPI</button>`) : '';
     const share = b.void ? '' : `<a href="${esc(wa(b, billText(b, link(b))))}" target="_blank" rel="noopener">Send bill on WhatsApp</a>`;
-    $('bill').innerHTML = `<div class="tag"><h2>Foldr</h2><p>Order no. ${b.no}<br>Received ${nice(b.date)}<br><b>${esc(b.who)}</b>${b.tel ? '<br>' + esc(b.tel) : ''}</p>${b.void ? '' : `<ol class="steps">${['Received', 'Ready', 'Collected'].map((x, i) => `<li class="${i <= ['received', 'ready', 'collected'].indexOf(b.st) ? 'on' : ''}">${x}</li>`).join('')}</ol>`}${billTable(b)}<p style="margin:10px 0 0"><b>${step}</b><br>${b.pay ? 'Paid by ' + b.pay : 'Not paid yet'}</p></div><div class="row act">${go}${share}${b.void || b.pay ? '' : '<button data-ed>Edit order</button>'}${b.void ? '<button data-v>Restore order</button>' : `<button data-more>More</button><div class="row rest" hidden><button data-c>${S.local ? 'Copy bill' : 'Copy bill link'}</button>${b.st == 'received' ? '' : '<button data-s="back">Go back one step</button>'}<button data-v>Cancel order</button></div>`}<button class="shutBill" data-z>Close</button></div><button class="shutBill x" data-z aria-label="Close order"><svg class="ic" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>`;
+    $('bill').innerHTML = `<div class="tag"><h2>${esc(b.who)}</h2><p>Order no. ${b.no}<br>Received ${nice(b.date)}${b.tel ? '<br>' + esc(b.tel) : ''}</p>${b.void ? '' : `<ol class="steps">${['Received', 'Ready', 'Collected'].map((x, i) => `<li class="${i <= ['received', 'ready', 'collected'].indexOf(b.st) ? 'on' : ''}">${x}</li>`).join('')}</ol>`}${billTable(b)}<p style="margin:10px 0 0"><b>${step}</b><br>${b.pay ? 'Paid by ' + b.pay : 'Not paid yet'}</p></div><div class="row act">${go}${share}${b.void || b.pay ? '' : '<button data-ed>Edit order</button>'}${b.void ? '<button data-v>Restore order</button>' : `<button data-more>More</button><div class="row rest" hidden><button data-c>${S.local ? 'Copy bill' : 'Copy bill link'}</button>${b.st == 'received' ? '' : '<button data-s="back">Go back one step</button>'}<button data-v>Cancel order</button></div>`}<button class="shutBill" data-z>Close</button></div><button class="shutBill x" data-z aria-label="Close order"><svg class="ic" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>`;
     $('bill').dataset.no = b.no;
   }
   // the list is the day's work: what is late or due first, and who still has to be told
   const under = x => tab == 'ready' ? x.told ? 'Waiting for the customer' : 'Tell these customers' : x.due < t ? 'Late' : x.due == t ? 'For today' : x.due == add(t, 1) ? 'For tomorrow' : 'For ' + nice(x.due), heads = !q && tab != 'collected';
-  $('bList').innerHTML = l.map((x, i) => `${heads && (!i || under(l[i - 1]) != under(x)) ? `<li class="group${under(x) == 'Late' ? ' neg' : ''}"><h2>${under(x)}</h2></li>` : ''}<li class="${x.void ? 'void' : ''}"><b>${esc(x.who)}</b><b>${money(total(x))}</b><span class="kit">${x.items.map(i => `<span>${ic(PIC[i.s.split(', ')[0]])}${qty(i)}</span>`).join('')}</span><small>Order ${x.no}, ${x.pay ? `<span class="right">paid ${x.pay}</span>` : 'not paid'}${q && x.st == 'ready' && !x.void ? '. Ready' : ''}${x.st == 'collected' || x.void ? q ? x.void ? '. Cancelled' : '. Collected ' + fmt(x.done, { day: 'numeric', month: 'short', year: 'numeric' }) : '' : x.st == 'received' && x.due < t ? q ? `. <span class="late">Late, ${nice(x.due)}</span>` : `. Promised for ${nice(x.due)}` : q ? '. For ' + nice(x.due) : ''}</small><span class="row"><button data-o="${x.no}" aria-label="Open order ${x.no}">Open</button>${x.st == 'received' && !x.void ? `<button class="rdy" data-s="ready" data-n="${x.no}" aria-label="Order ${x.no}: clothes are ready">Ready</button>` : ''}</span></li>`).join('') || (q ? '' : `<li>${tab == 'received' ? 'No orders to iron now. Tap New order when a customer comes.' : tab == 'ready' ? 'Nothing is waiting to be collected.' : 'Nothing was collected on this day.'}</li>`);
+  const look = x => x.void || x.st == 'collected' ? 'done' : x.st == 'ready' ? 'ok' : x.due < t ? 'late' : x.due == t ? 'now' : '';
+  const when = x => x.void ? 'Cancelled' : x.st == 'collected' ? 'Collected ' + fmt(x.done, { day: 'numeric', month: 'short', year: 'numeric' }) : x.st == 'ready' ? 'Ready' : x.due < t ? 'Late, ' + nice(x.due) : 'For ' + nice(x.due);
+  $('bList').innerHTML = l.map((x, i) => `${heads && (!i || under(l[i - 1]) != under(x)) ? `<li class="group${under(x) == 'Late' ? ' neg' : ''}"><h2>${under(x)}</h2></li>` : ''}<li class="ticket ${look(x)}"><button class="no" data-o="${x.no}" aria-label="Open order ${x.no}, ${esc(x.who)}">${x.no}</button><b class="${x.void ? 'void' : ''}">${esc(x.who)}</b><b class="${x.void ? 'void' : ''}">${money(total(x))}</b><span class="kit">${x.items.map(i => `<span>${ic(PIC[i.s.split(', ')[0]])}${qty(i)}</span>`).join('')}</span><small>${x.pay ? `<span class="right">Paid ${x.pay}</span>` : 'Not paid'}${q || look(x) == 'late' ? '. ' + when(x) : ''}</small>${x.void ? '' : x.st == 'received' ? `<button class="rdy" data-s="ready" data-n="${x.no}" aria-label="Order ${x.no}: clothes are ready">Ready</button>` : x.st == 'ready' && !x.told ? `<a class="rdy" data-m data-n="${x.no}" href="${esc(wa(x, readyText(x)))}" target="_blank" rel="noopener" aria-label="Tell ${esc(x.who)}: clothes are ready">Tell</a>` : ''}</li>`).join('') || (q ? '' : tab == 'received' ? none('other', 'No orders to iron now', 'Tap New order when a customer comes.') : tab == 'ready' ? none('shirt', 'Nothing is waiting', 'Clothes that are ready stand here until the customer comes.') : none('done', 'Nothing was collected on this day', 'Look at another day with the buttons above.'));
 }
 
 // ---- Daily cash saves as you type ----
@@ -322,10 +330,10 @@ on('fCat', whoField, 'change');
 on('dTog', async () => { if (await send($('dTog'), 'PUT', '/daily', { on: !S.daily }) === true) draw(); });
 // a form opened from Daily cash goes back there
 let fromDaily = false;
-const shutSpend = () => { openForm('spending', false); if (fromDaily) location.hash = 'daily'; };
+const shutSpend = () => { if (edit) form(); openForm('spending', false); if (fromDaily) location.hash = 'daily'; };
 on('dAdd', () => { form(); $('fCat').value = 'Petrol'; pick($('fCat')); whoField(); $('fDate').value = cur; $('fFrom').value = 'drawer'; pick($('fFrom')); fromDaily = true; location.hash = 'spending'; openForm('spending', true); });
 for (const i of ['fCat', 'fFrom']) on(i, () => mark($(i).nextElementSibling, ''), 'change');
-on('fCancel', () => { form(); shutSpend(); });
+on('fCancel', shutSpend);
 on('form', async e => {
   e.preventDefault();
   const raw = { cat: $('fCat').value, who: $('fWho').value, amt: $('fAmt').value, date: $('fDate').value, from: $('fFrom').value, note: $('fNote').value };
@@ -336,13 +344,13 @@ on('form', async e => {
   gone = null; mon = addM(raw.date, 0); form(); drawSpend(); shutSpend();
 }, 'submit');
 on('spending', async e => {
-  const b = e.target;
+  const b = e.target.closest('button') || e.target;
   if (b.dataset.e) { form(S.spend.find(x => x.id == b.dataset.e)); openForm('spending', true); $('fAmt').focus(); }
-  if (b.dataset.x) { const id = b.dataset.x; if (await send(b, 'POST', `/spend/${id}/deleted`, { deleted: true }) === true) { gone = id; if (edit == id) form(); drawSpend(); $('undoB').focus(); } }
+  if (b.dataset.x) { const id = b.dataset.x; if (await send(b, 'POST', `/spend/${id}/deleted`, { deleted: true }) === true) { gone = id; if (edit == id) shutSpend(); drawSpend(); $('undoB').focus(); } }
   if (b.id == 'undoB' && await send(b, 'POST', `/spend/${gone}/deleted`, { deleted: false }) === true) { gone = null; drawSpend(); }
 });
 on('bPrev', () => { shown = null; cur = add(cur, -1); drawBills(); }); on('bNext', () => { shown = null; cur = add(cur, 1); drawBills(); });
-on('bAdd', addItem); on('bGo', () => openForm('bills', true)); on('bClose', closeOrder);
+on('bAdd', addItem); on('bGo', () => { shown = null; drawBills(); location.hash = 'bills'; openForm('bills', true); }); on('bClose', closeOrder);
 on('bAll', () => { clearFind(); $('bTabs').scrollIntoView({ block: 'nearest' }); });
 // shortcut: with an online server the first search loads every order; search on the server if that gets slow
 on('bFind', () => { shown = null; if (!S.local && S.from > '2000-01-01') older('2000-01-01'); drawBills(); }, 'input');
@@ -359,7 +367,7 @@ on('bForm', async e => {
   const r = await (ord ? send($('bSave'), 'PUT', '/orders/' + ord.no, raw) : send($('bSave'), 'POST', '/orders', raw));
   if (r !== true) { if (r?.err) show(r.err); return; }
   if (ord) { shown = ord.no; return closeOrder(); }
-  shown = Math.max(...S.bills.map(b => b.no)); tab = 'received'; orderKey = uid(); $('bFind').value = '';
+  listY = 0; shown = Math.max(...S.bills.map(b => b.no)); tab = 'received'; orderKey = uid(); $('bFind').value = '';
   fillOrder(blank()); openForm('bills', false); drawBills(); toBill();
 }, 'submit');
 // the box holds 10 numbers at most: an extra key does nothing, and a paste that is too long is refused, never cut short
@@ -389,10 +397,10 @@ on('bills', async e => {
   if (b.matches('.less,.more')) { const q = b.parentNode.querySelector('input'); q.value = Math.min(9999, Math.max(1, (parseInt(q.value) || 0) + (b.matches('.more') ? 1 : -1))); q.dispatchEvent(new Event('input', { bubbles: true })); }
   if ('ed' in t) { editOrder(x); openForm('bills', true); if (!matchMedia('(max-width:820px)').matches) $('bForm').scrollIntoView({ block: 'nearest' }); }
   if ('z' in t) shutBill();
-  if (t.o) { shown = +t.o; drawBills(); toBill(); }
+  if (t.o) { listY = scrollY; shown = +t.o; drawBills(); toBill(); }
   if (t.t) { tab = t.t; shown = null; if (tab == 'collected') cur = today(); drawBills(); }
   if ('v' in t && await send(b, 'POST', `/orders/${x.no}/void`, { void: !x.void }) === true) { shown = x.no; drawBills(); }
-  if ('m' in t) call('POST', `/orders/${x.no}/told`, {}, true).then(s => { shown = x.no; take(s); drawBills(); }, () => {});
+  if ('m' in t) call('POST', `/orders/${x.no}/told`, {}, true).then(s => { shown = x.no; take(s); drawBills(); if (t.n) toBill(); }, () => {});
   if (t.s && await send(b, 'POST', `/orders/${x.no}/step`, { from: x.st, to: t.s, pay: t.p }) === true) {
     const y = S.bills.find(y => y.no == x.no); tab = y.st; if (y.done) cur = y.done; shown = y.no;
     drawBills(); $('bill').querySelector('.act button,.act a').focus(); if (t.n) toBill();
@@ -405,7 +413,7 @@ document.querySelector('nav a[href="#bills"]').addEventListener('click', () => {
 // other phones' orders, and new versions, show up when this phone is opened again, and every minute while open
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (F.includes(document.activeElement.id)) document.activeElement.blur(); if (Object.keys(pend).length) flush(); } else refresh(); });
 // Android's back button closes an open form first, and keeps what is typed
-window.goBack = () => { const v = shownScreen(), open = (v == 'bills' || v == 'spending') && !$(v).classList.contains('shut'); if (open) v == 'bills' ? closeOrder() : shutSpend(); else if (v == 'bills' && shown != null) { shutBill(); return true; } else if (v == 'bills' && $('bFind').value) { clearFind(); return true; } return open; };
+window.goBack = () => { const v = shownScreen(); if (v == 'settings') { location.hash = 'bills'; return true; } const open = (v == 'bills' || v == 'spending') && !$(v).classList.contains('shut'); if (open) v == 'bills' ? closeOrder() : shutSpend(); else if (v == 'bills' && shown != null) { shutBill(); return true; } else if (v == 'bills' && $('bFind').value) { clearFind(); return true; } return open; };
 addEventListener('online', refresh); setInterval(refresh, 60000);
 
 // ---- home screen ----

@@ -73,9 +73,9 @@ test('twelve days in the shop, over a week and a month end', async () => {
   await nav(p, 'reports'); await check('2027-01-01', '2027-01-31', 'January 2027'); await p.click('#rPrev'); await check('2026-12-01', '2026-12-31', 'December 2026');
   await p.click('#rNext'); await p.click('#rWeek'); await p.click('#rPrev'); if ((await p.innerText('#rTitle')).includes('21 Dec')) await p.click('#rNext'); await check('2026-12-28', '2027-01-03', '28 Dec to 3 Jan');
   // the Excel file has the same total; the backup holds everything and brings it back to a new phone
-  await p.click('#rCsv'); await p.click('#safeSave'); await has(p, '#safeSaid', 'Backup saved'); const got = await p.evaluate(() => window.got), csv = got.find(x => /csv$/.test(x[0]))[2], bak = got.find(x => /backup/.test(x[0]));
+  await p.click('#rCsv'); await p.click('#gear').then(() => p.click('#safeSave')); await has(p, '#safeSaid', 'Backup saved'); const got = await p.evaluate(() => window.got), csv = got.find(x => /csv$/.test(x[0]))[2], bak = got.find(x => /backup/.test(x[0]));
   A(csv.includes('"Total","' + (live.filter(o => o.pay == 'Cash' && o.paidOn >= '2026-12-28' && o.paidOn <= '2027-01-03').reduce((t, o) => t + o.sum, 0) / 100).toFixed(2) + '"'));
-  const n = await phone(day); await n.setInputFiles('#safeFile', { name: bak[0], mimeType: bak[1], buffer: Buffer.from(bak[2]) }); await has(n, '#safeText', orders.length + ' orders'); await Promise.all([n.waitForEvent('load'), n.click('#safeYes')]); await n.waitForSelector('#bGo:visible');
+  const n = await phone(day); await n.setInputFiles('#safeFile', { name: bak[0], mimeType: bak[1], buffer: Buffer.from(bak[2]) }); await has(n, '#safeText', orders.length + ' orders'); await Promise.all([n.waitForEvent('load'), n.click('#gear').then(() => n.click('#safeYes'))]); await n.waitForSelector('#bGo:visible');
   await nav(n, 'reports'); await nav(p, 'reports'); await p.click('#rMonth'); for (const s of ['#figs', '#sum', '#cust', '#rows', '#box']) A.equal(await n.textContent(s), await p.textContent(s), 'the same after bringing back ' + s);
 });
 test('the app is left open over midnight', async () => {
@@ -91,11 +91,11 @@ test('mistakes are put right: back a step, cancel, restore, edit, delete, undo',
   await p.click('#bill [data-s=ready]'); await p.click('#bill [data-p=Cash]'); await has(p, '#bFigs', rs(10000)); await more(p, '[data-s=back]'); await has(p, '#bFigs', '₹0'); await has(p, '#bill', 'Not paid yet');
   await p.click('#bill [data-p=UPI]'); await has(p, '#bill', 'Paid by UPI'); await more(p, '[data-v]'); await has(p, '#bill', 'Cancelled'); A(!(await p.innerText('#bFigs')).includes('100')); await p.click('#bill [data-v]'); await has(p, '#bFigs', rs(10000));
   await spend(p, { cat: 'Rent', amt: '900', from: 'bank' }); await p.click('[data-e]'); A.equal(await p.inputValue('#fFrom'), 'bank'); await p.click('#form [data-k=drawer]'); await p.click('#fSave'); await nav(p, 'daily'); await has(p, '#dSpent', '₹900');
-  await nav(p, 'spending'); await p.click('[data-x]'); await nav(p, 'daily'); await has(p, '#dOut', '₹0'); await nav(p, 'spending'); await p.click('#undoB'); await has(p, '#sTitle', '₹900');
+  await nav(p, 'spending'); await p.click('[data-e]'); await p.click('#fDel'); await nav(p, 'daily'); await has(p, '#dOut', '₹0'); await nav(p, 'spending'); await p.click('#undoB'); await has(p, '#sTitle', '₹900');
   // Android's back button
   await nav(p, 'daily'); await p.click('#dAdd'); await p.waitForSelector('#form:visible'); A.equal(await p.evaluate(() => goBack()), true); await p.waitForSelector('#daily:visible'); A.equal(await p.evaluate(() => goBack()), false); await nav(p, 'bills'); await p.click('#bGo'); await p.fill('#bWho', 'Typed'); A.equal(await p.evaluate(() => goBack()), true); await p.click('#bGo'); A.equal(await p.inputValue('#bWho'), 'Typed'); await p.click('#bClose'); await nav(p, 'spending'); await p.waitForSelector('#sGo:visible');
   // daily cash can be switched off and on, and nothing is lost
-  await p.click('#dTog'); await p.waitForSelector('nav a[href="#daily"]', { state: 'hidden' }); await p.click('#dTog'); await nav(p, 'daily'); await has(p, '#dSpent', '₹900'); A(no);
+  await p.click('#gear'); await p.click('#dTog'); await p.waitForSelector('nav a[href="#daily"]', { state: 'hidden' }); await p.click('#gear'); await p.click('#dTog'); await nav(p, 'daily'); await has(p, '#dSpent', '₹900'); A(no);
 });
 test('an order is changed, and found again', async () => {
   const p = await phone('2026-12-27'), pic = async n => out && p.screenshot({ path: `${out}/${n}.png` });
@@ -125,11 +125,20 @@ test('the list is the day\'s work, and a report line opens', async () => {
   await nav(p, 'reports'); await has(p, '#rSays', 'Mon 28 Dec, ₹10'); await p.click('#cols [data-d="2026-12-27"]'); await has(p, '#rSays', 'Sun 27 Dec, ₹0'); A(await p.isHidden('#cust')); await p.locator('[data-fold]').nth(1).click(); await p.click('#cust .day'); A(await p.locator('#cust td').nth(3).isVisible());
   await wake(p, '2026-12-28', 12); A(await p.locator('#cust td').nth(3).isVisible(), 'an open line stays open'); await p.emulateMedia({ media: 'print' }); await p.setViewportSize({ width: 718, height: 1000 }); A(await p.locator('#rows').isVisible() && await p.locator('#cust .day').isVisible(), 'closed parts are in the PDF');
 });
+test('New order is one tap from every screen, and Back leaves Settings', async () => {
+  const p = await phone('2026-12-27'); for (const h of ['daily', 'spending', 'reports', 'settings']) { await p.click(`header a[href="#${h}"]`); await p.waitForSelector(`#${h}:visible`); await p.click('#bGo'); await p.waitForSelector('#bForm:visible'); await p.click('#bClose'); await p.waitForSelector('#bList:visible'); }
+  await p.click('#gear'); A.equal(await p.evaluate(() => goBack()), true); await p.waitForSelector('#bills:visible');
+  // leaving an entry that was opened does not leave it in the form for the next one
+  await spend(p, { cat: 'Tea', amt: '20', from: 'drawer' }); await p.click('[data-e]'); A.equal(await p.evaluate(() => goBack()), true); await p.click('#sGo'); await has(p, '#fTitle', 'Add spending'); A.equal(await p.inputValue('#fAmt'), ''); A(await p.isHidden('#fDel'));
+  // a long list comes back to the same place after an order is closed
+  await p.click('#fClose'); for (let i = 0; i < 9; i++) await order(p, { who: 'Meena', items: [{ g: 'Shirt', v: 'Iron', q: '1', p: '10' }] });
+  await nav(p, 'bills'); await p.evaluate(() => scrollTo(0, 400)); const y = await p.evaluate(() => scrollY); A(y > 100); await p.locator('[data-o="8"]').click(); await has(p, '#bill', 'Order no. 8\n'); A.equal(await p.evaluate(() => scrollY), 0); await p.click('#bill .x'); const z = await p.evaluate(() => scrollY); A(z > 100, 'back at the same place: ' + z);
+});
 test('tea, electricity and water, and an old entry with both', async () => {
   const p = await phone('2026-12-27'); await spend(p, { cat: 'Tea', amt: '20', from: 'drawer' }); await spend(p, { cat: 'Electricity', amt: '500', from: 'bank' }); await spend(p, { cat: 'Water', amt: '100', from: 'bank' }); if (out) { await p.click('#sGo'); await p.screenshot({ path: out + '/spending.png' }); await p.click('#fClose'); }
   await nav(p, 'daily'); await has(p, '#dSpent', 'Tea'); A(!(await p.innerText('#dSpent')).includes('Water'), 'paid from the bank');
   const old = { app: 'foldr', saved: '2026-12-26', daily: true, bills: [], days: {}, spend: [{ id: '00000000-0000-4000-8000-000000000001', date: '2026-12-20', cat: 'Electricity and water', who: '', amt: 90000, from: 'bank', note: '' }] };
-  await p.setInputFiles('#safeFile', { name: 'b.txt', mimeType: 'text/plain', buffer: Buffer.from(JSON.stringify(old)) }); await Promise.all([p.waitForEvent('load'), p.click('#safeYes')]); await nav(p, 'spending'); await has(p, '#list', 'Electricity and water');
+  await p.setInputFiles('#safeFile', { name: 'b.txt', mimeType: 'text/plain', buffer: Buffer.from(JSON.stringify(old)) }); await Promise.all([p.waitForEvent('load'), p.click('#gear').then(() => p.click('#safeYes'))]); await nav(p, 'spending'); await has(p, '#list', 'Electricity and water');
   await p.click('[data-e]'); await p.click('#fSave'); await has(p, '#form', 'Choose what it was for'); await p.click('#form [data-k=Water]'); await p.click('#fSave'); await has(p, '#sTitle', '₹900'); await has(p, '#list', 'Water');
 });
 test('a backup is saved by itself', async () => {
@@ -137,10 +146,10 @@ test('a backup is saved by itself', async () => {
   const c = await b.newContext({ ...devices['Pixel 7'], timezoneId: 'Asia/Kolkata' }), a = await c.newPage(); a.setDefaultTimeout(5000); a.on('pageerror', e => errs.push(e.message));
   await a.addInitScript(() => { window.files = []; window.works = 'ok'; const on = () => localStorage.folder == 1; window.Phone = { hasFolder: on, pickFolder: () => { localStorage.folder = 1; setTimeout(() => phoneFolder('ok')); }, autoSave: (d, t) => { if (works == 'ok') files.push([d, t]); setTimeout(() => phoneAuto(works)); }, save() {}, copy() {}, print() {} }; });
   const leave = () => a.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }), files = () => a.evaluate(() => files.map(x => JSON.parse(x[1]).bills.length));
-  await a.goto(U); await a.waitForSelector('#bGo:visible'); await has(a, '#autoPick', 'Turn on'); await a.click('#autoPick'); await has(a, '#autoText', 'On.'); A.deepEqual(await files(), [], 'an empty app saves nothing');
+  await a.goto(U); await a.waitForSelector('#bGo:visible'); await has(a, '#autoPick', 'Turn on'); await a.click('#gear'); await a.click('#autoPick'); await has(a, '#autoText', 'On.'); A.deepEqual(await files(), [], 'an empty app saves nothing');
   await order(a, { who: 'Meena', items: [{ g: 'Shirt', v: 'Iron', q: '1', p: '10' }] }); await leave(); await has(a, '#autoText', 'Last saved: today'); A.deepEqual(await files(), [1]); await leave(); await a.waitForTimeout(700); A.deepEqual(await files(), [1], 'nothing new, nothing saved');
-  if (out) { await a.locator('#auto').scrollIntoViewIfNeeded(); await a.screenshot({ path: out + '/auto-backup.png' }); }
-  await order(a, { who: 'Arjun', items: [{ g: 'Shirt', v: 'Iron', q: '1', p: '10' }] }); await a.evaluate(() => window.works = 'bad'); await leave(); await has(a, '#msg', 'automatic backup did not work'); await has(a, '#autoText', 'Choose the folder again'); await a.evaluate(() => window.works = 'ok'); await a.click('#msg button'); await a.click('#autoPick'); await a.waitForFunction(() => files.length == 2); A.deepEqual(await files(), [1, 2]);
+  if (out) { await a.click('#gear'); await a.locator('#auto').scrollIntoViewIfNeeded(); await a.screenshot({ path: out + '/auto-backup.png' }); }
+  await order(a, { who: 'Arjun', items: [{ g: 'Shirt', v: 'Iron', q: '1', p: '10' }] }); await a.evaluate(() => window.works = 'bad'); await leave(); await has(a, '#msg', 'automatic backup did not work'); await has(a, '#autoText', 'Choose the folder again'); await a.evaluate(() => window.works = 'ok'); await a.click('#msg button'); await a.click('#gear'); await a.click('#autoPick'); await a.waitForFunction(() => files.length == 2); A.deepEqual(await files(), [1, 2]);
 });
 test('wrong and strange typing', async () => {
   const p = await phone('2026-12-27'), who = '<img src=x onerror=alert(1)> முருகன் "O\'Neil"';
@@ -154,13 +163,14 @@ test('small phones, big text, and long names fit', async () => {
   for (const [w, zoom] of [[320, 1], [360, 1.3], [412, 1]]) {
     const p = await phone('2026-12-27', { viewport: { width: w, height: 640 } }); if (zoom > 1) await p.addStyleTag({ content: `html{font-size:${zoom * 100}%}body{font-size:${17 * zoom}px}` });
     const fits = async h => { if (out) await p.screenshot({ path: `${out}/fit-${w}-${h}.png` }); const o = await p.evaluate(() => [document.documentElement.scrollWidth - innerWidth, [...document.querySelectorAll('main *')].filter(e => e.offsetParent && !e.closest('.scroll,.src') && !e.matches('.src') && e.getBoundingClientRect().right > innerWidth + 1).map(e => e.tagName + '#' + e.id + '.' + e.className).slice(0, 4)]); A(o[0] <= 0 && !o[1].length, `${w} wide, text ${zoom}, ${h}: ${JSON.stringify(o)}`); };
+    const names = async s => A.deepEqual(await p.$$eval(s, l => l.filter(e => e.offsetParent && e.scrollWidth > e.clientWidth).map(e => e.textContent)), [], `${w} wide: a name or button runs over`);
     await order(p, { who: 'Venkatasubramaniansrinivasaraghavan Krishnamoorthy', tel: '9876543210', items: [{ g: 'Clothes by kg', v: 'Wash and iron', q: '125.5', p: '9999.99' }] }); await fits('bill'); await spend(p, { cat: 'Electricity', amt: '9999999', from: 'drawer' });
-    for (const h of ['bills', 'daily', 'spending', 'reports']) { await nav(p, h); await fits(h); }
+    for (const h of ['bills', 'daily', 'spending', 'reports']) { await nav(p, h); await fits(h); await names('#bList b,#list b,nav a,nav button'); }
   }
 });
 test('three years of orders stay quick', async () => {
   const bills = [], days = {}; let d = '2024-01-01'; for (let i = 1; i <= 15000; i++) { if (i % 15 == 0) { d = next(d); days[d] = { open: 1000, count: 1000 }; } bills.push({ key: 'k' + i, no: i, date: d, due: d, who: 'Customer ' + i % 300, tel: '', items: [{ s: 'Shirt, iron', q: 5, p: 1000 }, { s: 'Pant, iron', q: 2, p: 1500 }], st: 'collected', void: false, atPickup: true, pay: i % 2 ? 'Cash' : 'UPI', paidOn: d, done: d }); }
-  const p = await phone(next(d)); await p.setInputFiles('#safeFile', { name: 'b.txt', mimeType: 'text/plain', buffer: Buffer.from(JSON.stringify({ app: 'foldr', saved: d, daily: true, bills, spend: [], days })) }); await has(p, '#safeText', '15000 orders'); await Promise.all([p.waitForEvent('load'), p.click('#safeYes')]); await p.waitForSelector('#bGo:visible');
+  const p = await phone(next(d)); await p.setInputFiles('#safeFile', { name: 'b.txt', mimeType: 'text/plain', buffer: Buffer.from(JSON.stringify({ app: 'foldr', saved: d, daily: true, bills, spend: [], days })) }); await has(p, '#safeText', '15000 orders'); await Promise.all([p.waitForEvent('load'), p.click('#gear').then(() => p.click('#safeYes'))]); await p.waitForSelector('#bGo:visible');
   const t0 = Date.now(); await order(p, { who: 'Fast', items: [{ g: 'Shirt', v: 'Iron', q: '1', p: '10' }] }); const t = Date.now() - t0; t0; const t1 = Date.now(); await nav(p, 'reports'); await has(p, '#rTitle', '20'); console.log(`    one order ${t} ms, reports ${Date.now() - t1} ms, ${(bills.length)} orders`); A(t < 3000, 'saving is slow: ' + t);
 });
 
