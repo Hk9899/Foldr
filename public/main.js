@@ -101,8 +101,9 @@ function draw() {
   ({ bills: drawBills, daily: drawDaily, spending: drawSpend, reports: drawReport })[v]();
 }
 function drawTag() {
-  const r = day(S, cur), d = r.diff;
-  $('tag').innerHTML = `<p class="big ${d == null ? 'due' : d ? 'short' : ''}">${d == null ? money(r.expected) : d == 0 ? 'All correct' : money(Math.abs(d)) + (d < 0 ? ' missing' : ' extra')}</p><p>${d == null ? 'should be in the box tonight. Count the cash to check.' : d == 0 ? 'The cash in the box is right.' : d < 0 ? 'Did you spend cash and forget to add it in Spending?' : 'Did you forget to mark an order as paid in cash?'}</p><dl><dt>Cash this morning<dd>${money(r.open)}<dt>Cash from bills<dd>+ ${money(r.cash)}<dt>Cash you spent<dd>− ${money(r.drawer)}<dt class="t">Should be in the box<dd class="t">${money(r.expected)}<dt>You counted<dd>${r.count == null ? 'Not yet' : money(r.count)}</dl>`;
+  // a box cannot hold less than nothing, so one of the entries is wrong and "extra" would mislead
+  const r = day(S, cur), d = r.diff, wrong = r.expected < 0;
+  $('tag').innerHTML = (wrong ? `<p class="big short">Please check</p><p>You spent ${money(r.drawer)} cash, but the box had only ${money(r.open + r.cash)}. Is "Cash in the box this morning" right? Or was something paid from the bank or UPI? Then change it in Spending.</p>` : `<p class="big ${d == null ? 'due' : d ? 'short' : ''}">${d == null ? money(r.expected) : d == 0 ? 'All correct' : money(Math.abs(d)) + (d < 0 ? ' missing' : ' extra')}</p><p>${d == null ? 'should be in the box tonight. Count the cash to check.' : d == 0 ? 'The cash in the box is right.' : d < 0 ? 'Did you spend cash and forget to add it in Spending?' : 'Did you forget to mark an order as paid in cash?'}</p>`) + `<dl><dt>Cash this morning<dd>${money(r.open)}<dt>Cash from bills<dd>+ ${money(r.cash)}<dt>Cash you spent<dd>− ${money(r.drawer)}<dt class="t">Should be in the box<dd class="t">${wrong ? 'Please check' : money(r.expected)}<dt>You counted<dd>${r.count == null ? 'Not yet' : money(r.count)}</dl>`;
 }
 function drawDaily() {
   if (cur < S.from) return older(cur);
