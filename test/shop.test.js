@@ -21,6 +21,7 @@ test('an order goes forward and back, and money counts on the day it is paid', (
 test('spending and daily cash', () => {
   const [S, go] = shop(), sp = { cat: 'Rent', amt: '6000', date: T, from: 'bank', who: '', note: '' };
   go('/spend/' + ID + 1, sp); go('/spend/' + ID + 1, { ...sp, amt: '6500' }); assert.deepEqual(S.spend.map(x => x.amt), [650000]);
+  assert.equal(go('/spend/' + ID + 2, { ...sp, cat: 'Petrol', from: '' })[0], 400, 'where the money came from must be chosen');
   go(`/spend/${ID}1/deleted`, { deleted: true }); assert.equal(S.spend.length, 0); go(`/spend/${ID}1/deleted`, { deleted: false }); go(`/spend/${ID}1/deleted`, { deleted: false }); assert.equal(S.spend.length, 1);
   go('/days/' + T, { open: '100' }); go('/days/' + T, { count: '' }); assert.deepEqual(S.days[T], { open: 10000, count: null });
   assert.equal(go('/days/' + T, { open: 'x' })[0], 400); assert.equal(go('/days/' + add(T, 1), { open: '1' })[0], 400); assert.equal(S.days[T].open, 10000);

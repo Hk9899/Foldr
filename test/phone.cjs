@@ -47,7 +47,7 @@ const env = { ...process.env, PORT, APP_URL: U, BETTER_AUTH_SECRET: 'x'.repeat(4
     h = decodeURIComponent(await p.getAttribute('#bill .act a', 'href')); const link = h.match(/http\S+\/b\/\S+/)[0];
     const [p3] = await phone(); await p3.goto(link); A((await p3.innerText('main')).includes('Paid by Cash')); A(!(await p3.innerText('main')).includes('9876543210')); await pic(p3, '8-customer-bill');
     // spending
-    await nav(p, 'spending'); await p.click('#sGo'); await p.click('#fSave'); A.equal(await p.locator('#form [aria-invalid=true]').count(), 1);
+    await nav(p, 'spending'); await p.click('#sGo'); await p.click('#fSave'); A.equal(await p.locator('#form [aria-invalid=true]').count(), 2);
     await p.fill('#fAmt', '15'); await p.click('[data-k=Supplies]'); await p.click('[data-k=drawer]'); await pic(p, '5-add-spending'); await p.click('#fSave'); await has(p, '#sTitle', '₹15.00'); await pic(p, '5-spending');
     await p.click('[data-x]'); await has(p, '#undo', 'Undo'); await p.click('#undoB'); await has(p, '#list', 'Supplies');
     await p.click('[data-e]'); await p.fill('#fAmt', '25'); await p.click('#fSave'); await has(p, '#sTitle', '₹25.00');

@@ -1,7 +1,7 @@
 // The shop's rules. The phone and the server both use this file, so they always agree.
 export const ITEMS = ['Shirt', 'Pant', 'Saree', 'Clothes by kg', 'Other'];
 export const SERVICES = ['Iron', 'Wash and iron', 'Wash'];
-export const CATS = ['Rent', 'Salary', 'Supplies', 'Electricity and water', 'Other'];
+export const CATS = ['Rent', 'Salary', 'Supplies', 'Petrol', 'Electricity and water', 'Other'];
 export const WHO = { Salary: 'Employee name', Other: 'What was it for?' };
 
 // Dates are 'YYYY-MM-DD' text; noon avoids clock-change problems.
@@ -72,7 +72,8 @@ export function checkSpend(raw, today) {
     amt: priceBad(raw.amt).replace('a price', 'an amount'),
     date: !isDate(date) ? 'Choose a date.' : date > today ? 'This day has not come yet.' : date < add(today, -365) ? 'This is more than a year ago. Check the year.' : '',
   };
-  return { err, ok: !Object.values(err).some(Boolean), value: { cat, who, amt: parse(raw.amt), date, from: raw.from == 'drawer' ? 'drawer' : 'bank', note } };
+  if (!['drawer', 'bank'].includes(raw.from)) err.from = 'Choose where the money came from.';
+  return { err, ok: !Object.values(err).some(Boolean), value: { cat, who, amt: parse(raw.amt), date, from: raw.from, note } };
 }
 
 // S = { bills, spend, days }. A sale counts on the day it was paid; cancelled orders count for nothing.

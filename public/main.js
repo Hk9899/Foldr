@@ -6,7 +6,7 @@ let S, version, busy = false;
 const today = () => todayIn(S.tz), uid = () => crypto.randomUUID();
 
 // ---- choices as pictures ----
-const PIC = { Shirt: 'shirt', Pant: 'pant', Saree: 'saree', 'Clothes by kg': 'kg', Other: 'other', Iron: 'iron', 'Wash and iron': 'both', Wash: 'wash', Rent: 'shop', Salary: 'person', Supplies: 'soap', 'Electricity and water': 'bolt', '': 'later', Cash: 'cash', UPI: 'upi', bank: 'bank', drawer: 'box' };
+const PIC = { Shirt: 'shirt', Pant: 'pant', Saree: 'saree', 'Clothes by kg': 'kg', Other: 'other', Iron: 'iron', 'Wash and iron': 'both', Wash: 'wash', Rent: 'shop', Salary: 'person', Supplies: 'soap', Petrol: 'petrol', 'Electricity and water': 'bolt', '': 'later', Cash: 'cash', UPI: 'upi', bank: 'bank', drawer: 'box' };
 const SAY = { 'Clothes by kg': 'By kg', 'Electricity and water': 'Electric, water', '': 'Pays later', Cash: 'Paid cash', UPI: 'Paid UPI' };
 const ic = k => `<svg class="ic" aria-hidden="true"><use href="#i-${k}"/></svg>`;
 // draws picture buttons for a list; the list keeps the value, so everything else works the same
@@ -19,7 +19,16 @@ addEventListener('click', e => {
   const s = b.parentNode.previousElementSibling; s.value = b.dataset.k; s.dispatchEvent(new Event('change', { bubbles: true }));
 });
 // on phones the form opens over the list
-function openForm(i, open) { $(i).classList.toggle('shut', !open); if (matchMedia('(max-width:820px)').matches) scrollTo(0, 0); }
+function openForm(i, open) { if (open) say(''); $(i).classList.toggle('shut', !open); if (matchMedia('(max-width:820px)').matches) scrollTo(0, 0); }
+
+// while the phone's keypad is open there is no room for the bottom buttons
+let tall = 0, wide = 0;
+function keypad() {
+  const v = visualViewport, h = v.height * v.scale; tall = wide == innerWidth ? Math.max(tall, h) : h; wide = innerWidth;
+  const el = document.activeElement, open = tall - h > 150 && el.matches('input'), was = document.body.classList.contains('kb');
+  document.body.classList.toggle('kb', open); if (open && !was) el.scrollIntoView({ block: 'center' });
+}
+if (window.visualViewport) { keypad(); visualViewport.addEventListener('resize', keypad); }
 
 // ---- talking to the server ----
 const NO_NET = 'No internet. Not saved. What you typed is still here.';
@@ -100,6 +109,8 @@ function drawDaily() {
   $('dTitle').textContent = (cur == today() ? 'Today, ' : '') + fmt(cur, { weekday: 'long', day: 'numeric', month: 'long' });
   $('dNext').disabled = cur >= today(); const r = day(S, cur);
   for (const f of F) { $(f).value = plain(r[f]); $(f).removeAttribute('aria-invalid'); }
+  const l = S.spend.filter(x => x.date == cur && x.from == 'drawer');
+  $('dSpent').innerHTML = l.map(x => `<li><span>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}${x.note ? '. ' + esc(x.note) : ''}</span><b>${money(x.amt)}</b></li>`).join('') || '<li><span>Nothing yet.</span></li>';
   $('dErr').hidden = true; drawTag();
 }
 function drawSpend() {
@@ -107,14 +118,14 @@ function drawSpend() {
   const l = S.spend.filter(x => x.date.slice(0, 7) == mon.slice(0, 7)).sort((a, b) => b.date.localeCompare(a.date));
   $('sTitle').textContent = money(sum(l, x => x.amt)) + ' spent in ' + fmt(mon, { month: 'long', year: 'numeric' });
   $('sNext').disabled = addM(mon, 1) > today();
-  $('list').innerHTML = l.map(x => `<li><b>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}</b><b>${money(x.amt)}</b><small>${fmt(x.date, { day: 'numeric', month: 'short' })}, ${x.from == 'bank' ? 'bank' : 'cash box'}${x.note ? '. ' + esc(x.note) : ''}</small><span class="row"><button data-e="${x.id}" aria-label="Edit ${esc(x.cat + ' ' + x.who)}">Edit</button><button data-x="${x.id}" aria-label="Delete ${esc(x.cat + ' ' + x.who)}">Delete</button></span></li>`).join('') || '<li>No spending recorded this month.</li>';
+  $('list').innerHTML = l.map(x => `<li><b>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}</b><b>${money(x.amt)}</b><small>${fmt(x.date, { day: 'numeric', month: 'short' })}, ${x.from == 'bank' ? 'bank or UPI' : 'cash box'}${x.note ? '. ' + esc(x.note) : ''}</small><span class="row"><button data-e="${x.id}" aria-label="Edit ${esc(x.cat + ' ' + x.who)}">Edit</button><button data-x="${x.id}" aria-label="Delete ${esc(x.cat + ' ' + x.who)}">Delete</button></span></li>`).join('') || '<li>No spending recorded this month.</li>';
   $('undo').innerHTML = gone ? 'Entry deleted. <button id="undoB">Undo</button>' : '';
 }
 function whoField() { const l = WHO[$('fCat').value]; $('whoL').hidden = !l; $('whoL').firstChild.textContent = l || ''; }
 let spendKey = uid();
 function form(x) {
-  edit = x?.id || null; spendKey = uid(); $('fCat').value = x?.cat || 'Rent'; $('fWho').value = x?.who || ''; $('fAmt').value = plain(x?.amt); $('fDate').value = x?.date || today(); $('fFrom').value = x?.from || 'bank'; $('fNote').value = x?.note || '';
-  $('fTitle').textContent = $('fSave').textContent = x ? 'Save changes' : 'Add spending'; $('fCancel').hidden = !x; $('fErr').hidden = true; for (const i of ['fWho', 'fAmt', 'fDate']) mark($(i), ''); whoField(); pick($('fCat')); pick($('fFrom'));
+  edit = x?.id || null; spendKey = uid(); $('fCat').value = x?.cat || 'Rent'; $('fWho').value = x?.who || ''; $('fAmt').value = plain(x?.amt); $('fDate').value = x?.date || today(); $('fFrom').value = x?.from || ''; $('fNote').value = x?.note || '';
+  $('fTitle').textContent = $('fSave').textContent = x ? 'Save changes' : 'Add spending'; $('fCancel').hidden = !x; $('fErr').hidden = true; for (const i of ['fWho', 'fAmt', 'fDate']) mark($(i), ''); whoField(); pick($('fCat')); pick($('fFrom')); mark($('fFrom').nextElementSibling, '');
 }
 let rep;
 function drawReport() {
@@ -144,7 +155,7 @@ on('rPrint', () => {
   const { a, b } = rep, inside = x => x.date >= a && x.date <= b, d = x => fmt(x, { day: 'numeric', month: 'short' }), ST = { received: 'Not ready', ready: 'Ready', collected: 'Collected' };
   const orders = S.bills.filter(inside), spend = S.spend.filter(inside).sort((x, y) => x.date.localeCompare(y.date));
   $('recs').innerHTML = `<h2>All orders received</h2><table><thead><tr><th>No.<th>Day<th>Customer<th>Clothes<th>Total<th>Payment<th>Now</thead><tbody>${orders.map(x => `<tr><td>${x.no}<td>${d(x.date)}<td>${esc(x.who)}${x.tel ? '<br>' + esc(x.tel) : ''}<td>${x.items.map(i => esc(i.s) + ': ' + qty(i)).join('<br>')}<td>${money(total(x))}<td>${x.pay ? x.pay + '<br>' + d(x.paidOn) : 'Not paid'}<td>${x.void ? 'Cancelled' : ST[x.st]}</tr>`).join('') || '<tr><td colspan="7">No orders on these days.'}</tbody></table>
-<h2>All spending</h2><table><thead><tr><th>Day<th>What for<th>Paid from<th>Note<th>Amount</thead><tbody>${spend.map(x => `<tr><td>${d(x.date)}<td>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}<td>${x.from == 'bank' ? 'Bank' : 'Cash box'}<td>${esc(x.note)}<td>${money(x.amt)}</tr>`).join('') || '<tr><td colspan="5">No spending on these days.'}</tbody></table>`;
+<h2>All spending</h2><table><thead><tr><th>Day<th>What for<th>Paid from<th>Note<th>Amount</thead><tbody>${spend.map(x => `<tr><td>${d(x.date)}<td>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}<td>${x.from == 'bank' ? 'Bank or UPI' : 'Cash box'}<td>${esc(x.note)}<td>${money(x.amt)}</tr>`).join('') || '<tr><td colspan="5">No spending on these days.'}</tbody></table>`;
   const name = `foldr-records-${a}-to-${b}`, was = document.title;
   if (window.Phone) Phone.print(name); else { document.title = name; print(); document.title = was; }
 });
@@ -167,7 +178,7 @@ function check(list, box, extra = '') {
   for (const [el, msg] of list) mark(el, msg);
   const bad = list.filter(x => x[1]);
   box.textContent = extra || (bad.length ? 'Not saved. Please fix the ' + (bad.length == 1 ? 'box' : bad.length + ' boxes') + ' marked in red.' : ''); box.hidden = !box.textContent;
-  bad[0]?.[0].focus(); return !bad.length && !extra;
+  bad[0]?.[0].focus(); bad[0]?.[0].scrollIntoView({ block: 'center' }); return !bad.length && !extra;
 }
 const toBill = () => $('bill').scrollIntoView({ block: matchMedia('(max-width:820px)').matches ? 'start' : 'nearest' });
 let made = 0;
@@ -243,15 +254,20 @@ on('rWeek', () => { mode = 'week'; drawReport(); }); on('rMonth', () => { mode =
 const stepR = n => { at = mode == 'month' ? addM(at, n) : add(at, 7 * n); drawReport(); }; on('rPrev', () => stepR(-1)); on('rNext', () => stepR(1));
 on('fCat', whoField, 'change');
 on('dTog', async () => { if (await send($('dTog'), 'PUT', '/daily', { on: !S.daily }) === true) draw(); });
-on('fCancel', () => { form(); openForm('spending', false); });
+// a form opened from Daily cash goes back there
+let fromDaily = false;
+const shutSpend = () => { openForm('spending', false); if (fromDaily) location.hash = 'daily'; };
+on('dAdd', () => { form(); $('fCat').value = 'Petrol'; pick($('fCat')); whoField(); $('fDate').value = cur; $('fFrom').value = 'drawer'; pick($('fFrom')); fromDaily = true; location.hash = 'spending'; openForm('spending', true); });
+on('fFrom', () => mark($('fFrom').nextElementSibling, ''), 'change');
+on('fCancel', () => { form(); shutSpend(); });
 on('form', async e => {
   e.preventDefault();
   const raw = { cat: $('fCat').value, who: $('fWho').value, amt: $('fAmt').value, date: $('fDate').value, from: $('fFrom').value, note: $('fNote').value };
-  const show = err => check([[$('fWho'), err.who], [$('fAmt'), err.amt], [$('fDate'), err.date]], $('fErr'));
+  const show = err => check([[$('fWho'), err.who], [$('fAmt'), err.amt], [$('fDate'), err.date], [$('fFrom').nextElementSibling, err.from]], $('fErr'));
   if (!show(checkSpend(raw, today()).err)) return;
   const r = await send($('fSave'), 'PUT', '/spend/' + (edit || spendKey), raw);
   if (r !== true) { if (r?.err) show(r.err); return; }
-  gone = null; mon = addM(raw.date, 0); form(); drawSpend(); openForm('spending', false);
+  gone = null; mon = addM(raw.date, 0); form(); drawSpend(); shutSpend();
 }, 'submit');
 on('spending', async e => {
   const b = e.target;
@@ -261,7 +277,7 @@ on('spending', async e => {
 });
 on('bPrev', () => { shown = null; cur = add(cur, -1); drawBills(); }); on('bNext', () => { shown = null; cur = add(cur, 1); drawBills(); });
 on('bAdd', addItem); on('bGo', () => openForm('bills', true)); on('bClose', () => openForm('bills', false));
-on('sGo', () => openForm('spending', true)); on('fClose', () => openForm('spending', false));
+on('sGo', () => openForm('spending', true)); on('fClose', shutSpend);
 for (const x of ['input', 'change']) on('bForm', sumUp, x);
 let orderKey = uid();
 on('bForm', async e => {
@@ -305,7 +321,7 @@ on('bills', async e => {
   }
   if ('c' in t) (window.Phone ? Promise.resolve(Phone.copy(billText(x))) : navigator.clipboard.writeText(link(x) || billText(x))).then(() => b.textContent = 'Copied', () => b.textContent = 'Copy was blocked');
 });
-addEventListener('hashchange', () => { if (S) { draw(); scrollTo(0, 0); } });
+addEventListener('hashchange', () => { if (shownScreen() != 'spending') fromDaily = false; if (S) { draw(); scrollTo(0, 0); } });
 // other phones' orders, and new versions, show up when this phone is opened again, and every minute while open
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (Object.keys(pend).length) flush(); } else refresh(); });
 addEventListener('online', refresh); setInterval(refresh, 60000);

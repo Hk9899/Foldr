@@ -17,6 +17,11 @@ const Q = '.item label:nth-of-type(3) input', P = '.item label:nth-of-type(4) in
     await order(p, 'Meena', '3', '20'); await order(p, 'Arjun', '2', '40');
     A(!decodeURIComponent(await p.getAttribute('#bill a[href*="wa.me"]', 'href')).includes('See your bill'), 'no dead web link in the message');
     await p.click('[data-s=ready]'); await p.click('[data-s=collected][data-p=Cash]'); await has(p, '#bFigs', '₹80.00');
+    // petrol paid from the cash box is added in Daily cash and shows there
+    await p.click('nav a[href="#daily"]'); await p.fill('#open', '1000'); await p.click('#dAdd'); await p.waitForSelector('#form:visible'); await p.fill('#fAmt', '500');
+    A(await p.isVisible('nav')); await p.focus('#fAmt'); await p.setViewportSize({ width: 390, height: 430 }); await p.waitForFunction(() => document.body.classList.contains('kb')); A(await p.isHidden('nav')); await pic(p, '5-keypad'); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForSelector('nav:visible'); await pic(p, '6-petrol');
+    await p.click('#fSave'); await has(p, '#dSpent', 'Petrol'); await has(p, '#tag', '− ₹500.00'); await has(p, '#tag', '₹580.00'); await p.evaluate(() => scrollTo(0, 0)); await pic(p, '7-daily');
+    await p.click('nav a[href="#spending"]'); await p.click('#sGo'); await p.fill('#fAmt', '20'); await p.click('#fSave'); await has(p, '#form', 'Choose where the money came from'); await pic(p, '8-choose'); await p.click('[data-k=bank]'); A(!(await p.innerText('#form')).includes('Choose where')); await p.click('#fSave'); await has(p, '#list', 'bank or UPI'); await p.click('nav a[href="#bills"]'); await p.click('#bGo'); await pic(p, '9-new-order'); await p.click('#bClose');
     // closed, no internet, opened again: everything is there and still saves
     await p.waitForFunction(() => navigator.serviceWorker.controller); await p.close(); down = true;
     let q = await c.newPage(); q.setDefaultTimeout(6000); q.on('pageerror', e => errs.push(e.message)); await q.addInitScript(() => { navigator.canShare = undefined; });
