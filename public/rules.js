@@ -82,24 +82,28 @@ export function checkSpend(raw, today) {
 }
 
 // S = { bills, spend, days }. A sale counts on the day it was paid; cancelled orders count for nothing.
-export const paid = (S, d, pay) => sum(S.bills.filter(b => b.paidOn == d && !b.void && b.pay == pay), total);
+// money given back for a cancelled order counts on the day it was given back, so a day that was already counted never changes
+export const backOn = b => b.void && b.pay ? b.voidOn ?? b.paidOn : undefined;
+const back = (S, d, pay) => sum(S.bills.filter(b => backOn(b) == d && b.paidOn != d && b.pay == pay), total);
+export const paid = (S, d, pay) => sum(S.bills.filter(b => b.paidOn == d && backOn(b) != d && b.pay == pay), total) - back(S, d, pay);
 export function day(S, d) {
   const r = S.days[d] || {}, last = Object.keys(S.days).filter(k => k < d && S.days[k].count != null).sort().pop();
   const open = r.open ?? (last ? S.days[last].count : 0), count = r.count ?? null;
   const drawer = sum(S.spend.filter(x => x.date == d && x.from == 'drawer'), x => x.amt);
   const cash = paid(S, d, 'Cash'), upi = paid(S, d, 'UPI'), expected = open + cash - drawer;
-  return { open, count, cash, upi, drawer, expected, diff: count == null ? null : count - expected };
+  return { open, count, cash, upi, back: back(S, d, 'Cash'), drawer, expected, diff: count == null ? null : count - expected };
 }
 export function report(S, a, b) {
   const items = S.spend.filter(x => x.date >= a && x.date <= b), rows = [], customers = {}, groups = {};
   for (let d = a; d <= b; d = add(d, 1)) {
     const spend = sum(items.filter(x => x.date == d), x => x.amt);
-    if (S.days[d] || spend || S.bills.some(x => x.paidOn == d && !x.void)) { const r = day(S, d); rows.push({ d, ...r, spend, diff: r.expected < 0 ? null : r.diff, box: !!(S.days[d] || r.cash || r.drawer) }); }
+    if (S.days[d] || spend || S.bills.some(x => x.pay && (x.paidOn == d) != (backOn(x) == d))) { const r = day(S, d); rows.push({ d, ...r, spend, diff: r.expected < 0 ? null : r.diff, box: !!(S.days[d] || r.cash || r.back || r.drawer) }); }
   }
   // the same phone number is the same customer; without a phone, the same name is
-  for (const x of S.bills) if (!x.void && x.paidOn >= a && x.paidOn <= b) {
+  const inside = d => d >= a && d <= b;
+  for (const x of S.bills) if (inside(x.paidOn) != inside(backOn(x))) {
     const c = customers[x.tel || x.who.toLowerCase()] ??= { who: x.who, n: 0, Cash: 0, UPI: 0 };
-    c.n++; c[x.pay] += total(x);
+    if (inside(x.paidOn)) { c.n++; c[x.pay] += total(x); } else c[x.pay] -= total(x);
   }
   for (const x of items) { const k = x.cat + (x.who ? ', ' + x.who : ''); groups[k] = (groups[k] || 0) + x.amt; }
   const T = {}; for (const k of ['cash', 'upi', 'spend', 'diff']) T[k] = sum(rows, r => r[k]);

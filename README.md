@@ -20,8 +20,10 @@ There is no way yet to move records from the first to the second.
 - **Automatic backup (Android app):** "Turn on automatic backup" asks for a folder once. After that the app saves `foldr-auto-<day>-<mark>.txt` there when it is opened or left and something changed, and keeps the last 7 days. These files stay when the app is removed, but not when the phone is lost.
 - Removing the app, or clearing its data, erases the records. Only a backup brings them back.
 - **PDF:** Reports, "Save as PDF" makes a file with the week's or month's totals, all orders and all spending.
-- Anyone who can open the phone can open Foldr, so use the phone's screen lock.
+- **Lock:** in Settings, "Lock Foldr" makes the app ask for the phone's own fingerprint or PIN when it is opened, and after one minute away. It needs a screen lock on the phone. Foldr has no password of its own that could be forgotten.
+- **Something not working:** in Settings, "Send a report on WhatsApp" opens a message with the version, the phone and the last faults. No customer or amount is in it. The app itself sends nothing anywhere.
 - **Updates:** make a new app file, signed with the same key, and open it on the phone. The records stay. Without that key an update is not possible, so keep the key safe and out of this repository.
+- **Going back to an older version:** Android refuses a file with a lower version number, and removing the app erases the records. So take the bad change back with `git revert`, which makes a new and higher version, build, and open that file on the phone. Save a backup first.
 
 ## Everyday care, many phones
 - **Change the password:** change `OWNER_PASSWORD` and restart. This logs out every phone.
@@ -29,10 +31,14 @@ There is no way yet to move records from the first to the second.
 - **Back up:** `pg_dump "$DATABASE_URL" -Fc -f foldr-backup.dump`. Bring it back into a new, empty database: `pg_restore -d "$NEW_DATABASE_URL" foldr-backup.dump`. Orders and spending are never erased by the app; deleted spending is only hidden.
 - The shop's clock is India time. `SHOP_TIME_ZONE` changes it.
 
+## Money given back
+Cancelling a paid order takes the money off on the day it is cancelled, so a day that was already counted never changes. It can be restored on the same day only. Going back from "Collected" removes the payment only on the day it was taken.
+
 ## Demo
 `node demo/build.js demo.html` puts the real screens and made-up orders in one file, to try a new look before it goes online.
 
 ## Tests
+GitHub runs all of these and builds the app on every push (`.github/workflows/tests.yml`). That build uses a throwaway key; the file for the phone is made with the real key, which is not on GitHub.
 - `node test/one-phone.cjs` with Playwright uses the one-phone app in a phone-size browser.
 - `node test/shop-month.cjs` with Playwright runs twelve shop days in the one-phone app and checks every total.
 - `TEST_DATABASE_URL=postgres://... npm test` with an empty database.

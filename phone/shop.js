@@ -1,5 +1,5 @@
 // What the online server does, but inside the phone. S is everything the shop has. Changes S and returns [status, answer].
-import { checkOrder, checkSpend, isDate, ITEMS, label, parse, SERVICES, CATS, OLD_CATS } from '../public/rules.js';
+import { backOn, checkOrder, checkSpend, isDate, ITEMS, label, parse, SERVICES, CATS, OLD_CATS } from '../public/rules.js';
 
 export const empty = () => ({ from: '2000-01-01', version: 'phone', local: true, tz: 'Asia/Kolkata', daily: true, bills: [], spend: [], days: {}, prices: {} });
 const no = (status, error, err) => [status, { error, err }], FIX = 'Not saved. Please fix the boxes marked in red.', WRONG = 'Something went wrong. Please try again.';
@@ -22,13 +22,16 @@ export function change(S, url, b, t) {
       if (x.void || x.pay) return no(409, 'This order was changed. Look at it again.');
       const { ok, err, value: v } = checkOrder(b, t, x.due); if (!ok) return no(400, FIX, err);
       Object.assign(x, { who: v.who, tel: v.tel, due: v.due, items: v.items }); prices(S);
-    } else if (act == 'void') { if (x.void != b.void) Object.assign(x, { void: b.void, voidOn: b.void ? t : undefined }); }
+    } else if (act == 'void') {
+      if (x.void && !b.void && backOn(x) && backOn(x) != t) return no(409, 'The money was given back on another day. Please make a new order.');
+      if (x.void != b.void) Object.assign(x, { void: b.void, voidOn: b.void ? t : undefined });
+    }
     else if (act == 'told') { if (x.st == 'ready' && !x.void) x.told = t; }
     else if (x.void || x.st != b.from) return no(409, 'This order was changed. Look at it again.');
     else if (b.to == 'ready' && x.st == 'received') x.st = 'ready';
     else if (b.to == 'collected' && x.st == 'ready' && (x.pay ? !b.pay : ['Cash', 'UPI'].includes(b.pay))) Object.assign(x, { st: 'collected', done: t }, !x.pay && { pay: b.pay, paidOn: t, atPickup: true });
-    // going back also removes a payment taken when collecting
-    else if (b.to == 'back' && x.st == 'collected') Object.assign(x, { st: 'ready', done: undefined, told: undefined }, x.atPickup && { pay: undefined, paidOn: undefined, atPickup: false });
+    // going back also removes a payment taken when collecting, but only on the same day: a day that was counted never changes
+    else if (b.to == 'back' && x.st == 'collected') Object.assign(x, { st: 'ready', done: undefined, told: undefined }, x.atPickup && { atPickup: false }, x.atPickup && x.paidOn == t && { pay: undefined, paidOn: undefined });
     else if (b.to == 'back' && x.st == 'ready') Object.assign(x, { st: 'received', told: undefined });
     else return no(400, WRONG);
   } else if (what == 'spend' && act == 'deleted') {

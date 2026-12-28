@@ -18,6 +18,15 @@ test('an order goes forward and back, and money counts on the day it is paid', (
   go('/orders/2/void', { void: true }); assert.equal(paid(S, T, 'UPI'), 0); assert.equal(step(2, 'ready', 'collected'), 409);
   assert.equal(go('/orders', { ...order('c'), tel: '98765432101' })[0], 400); assert.equal(S.bills.length, 2);
 });
+test('a day that was counted never changes: going back and cancelling later', () => {
+  const [S, go] = shop(), T2 = add(T, 1), step = (no, from, to, pay, t) => go(`/orders/${no}/step`, { from, to, pay }, t)[0];
+  go('/orders', order('a')); step(1, 'received', 'ready'); step(1, 'ready', 'collected', 'Cash');
+  assert.equal(step(1, 'collected', 'back', undefined, T2), 200); assert.equal(paid(S, T, 'Cash'), 6000, 'still paid'); assert.equal(step(1, 'ready', 'collected', undefined, T2), 200);
+  assert.equal(go('/orders/1/void', { void: true }, T2)[0], 200); assert.deepEqual([paid(S, T, 'Cash'), paid(S, T2, 'Cash')], [6000, -6000]);
+  assert.equal(go('/orders/1/void', { void: false }, T2)[0], 200, 'a mistake can be undone the same day'); assert.equal(paid(S, T2, 'Cash'), 0);
+  go('/orders/1/void', { void: true }, T2); assert.equal(go('/orders/1/void', { void: false }, add(T, 2))[0], 409); assert.equal(paid(S, T2, 'Cash'), -6000);
+  go('/orders', order('b')); go('/orders/2/void', { void: true }); assert.equal(go('/orders/2/void', { void: false }, T2)[0], 200, 'an unpaid order can come back any day');
+});
 test('spending and daily cash', () => {
   const [S, go] = shop(), sp = { cat: 'Rent', amt: '6000', date: T, from: 'bank', who: '', note: '' };
   go('/spend/' + ID + 1, sp); go('/spend/' + ID + 1, { ...sp, amt: '6500' }); assert.deepEqual(S.spend.map(x => x.amt), [650000]);

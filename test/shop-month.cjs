@@ -52,23 +52,23 @@ test('twelve days in the shop, over a week and a month end', async () => {
     }
     for (const o of orders.filter(o => !o.void && o.st != 'collected')) {
       const a = rnd(5); if (a == 0) continue;
-      if (a == 1 && !o.pay) { await open(p, o.no, o.st); await more(p, '[data-v]'); await has(p, '#bill', 'Cancelled'); o.void = true; continue; }
+      if (a == 1) { await open(p, o.no, o.st); await more(p, '[data-v]'); await has(p, '#bill', o.pay ? rs(o.sum) + ' given back' : 'Cancelled'); Object.assign(o, { void: true, voidOn: day }); continue; }
       await open(p, o.no, o.st);
       if (o.st == 'received') { await p.click('#bill [data-s=ready]'); await has(p, '#bill', 'Ready to collect'); o.st = 'ready'; }
       if (a > 2) { const pay = o.pay || sel(['Cash', 'UPI']); await p.click(`#bill [data-s=collected]${o.pay ? '' : `[data-p=${pay}]`}`); await has(p, '#bill', 'Collected on'); if (!o.pay) Object.assign(o, { pay, paidOn: day }); o.st = 'collected'; }
     }
     if (i % 2) { const x = { cat: 'Petrol', amt: 5000 + rnd(9) * 100, from: 'drawer' }; await spend(p, { ...x, amt: String(x.amt / 100) }); sp.push({ ...x, day }); }
     if (i == 5) { await spend(p, { cat: 'Salary', who: 'Asha', amt: '8000', from: 'bank' }); sp.push({ cat: 'Salary', amt: 800000, from: 'bank', day }); }
-    const paid = k => orders.filter(o => !o.void && o.paidOn == day && o.pay == k).reduce((t, o) => t + o.sum, 0), spent = sp.filter(x => x.day == day && x.from == 'drawer').reduce((t, x) => t + x.amt, 0);
+    const all = (k, f) => orders.filter(o => o.pay == k && f(o)).reduce((t, o) => t + o.sum, 0), paid = k => all(k, o => o.paidOn == day) - all(k, o => o.voidOn == day), spent = sp.filter(x => x.day == day && x.from == 'drawer').reduce((t, x) => t + x.amt, 0);
     await home(p); await has(p, '#bDayT', rs(paid('Cash'))); await has(p, '#bDayT', rs(paid('UPI'))); for (const [t, st] of [['#hDo', 'received'], ['#hBack', 'ready']]) A.equal(+(await p.innerText(t + ' strong')), orders.filter(o => !o.void && o.st == st).length, 'the number on the first screen');
     await nav(p, 'daily'); await has(p, '#dTitle', 'Today');
     if (first) { await p.fill('#open', '500'); first = false; } else A.equal(await p.inputValue('#open'), (night / 100).toFixed(2).replace('.00', ''), 'last night is filled in');
     const should = night + paid('Cash') - spent, diff = [0, 0, -500, 1000][rnd(4)]; await has(p, '#dShould', rs(should));
     await p.fill('#count', String((should + diff) / 100)); await has(p, '#tag .big', diff ? rs(Math.abs(diff)) : 'All correct'); await has(p, '#dSaved', 'Saved.'); box[day] = diff; const was = night; night = should + diff;
     // the same day stands in the report, with every amount of Daily cash
-    await nav(p, 'reports'); if (!i) await p.click('#rMonth'); await p.locator('#box .day').last().click(); const line = (await p.locator('#box tr').last().innerText()).replace(/\s+/g, ' '); for (const x of [rs(was), rs(paid('Cash')), rs(spent), rs(should), rs(night), diff ? rs(Math.abs(diff)) + (diff < 0 ? ' missing' : ' extra') : 'All correct']) A(line.includes(x), `${day}: ${x} is not in the report: ${line}`);
+    await nav(p, 'reports'); if (!i) await p.click('#rMonth'); await p.locator('#box .day').last().click(); const line = (await p.locator('#box tr').last().innerText()).replace(/\s+/g, ' '); for (const x of [rs(was), rs(all('Cash', o => o.paidOn == day && o.voidOn != day)), rs(spent), rs(should), rs(night), diff ? rs(Math.abs(diff)) + (diff < 0 ? ' missing' : ' extra') : 'All correct']) A(line.includes(x), `${day}: ${x} is not in the report: ${line}`);
   }
-  day = next(day, -1); const live = orders.filter(o => !o.void && o.paidOn);
+  day = next(day, -1); A(orders.some(o => o.voidOn && o.paidOn && o.voidOn > o.paidOn), 'money was given back on a later day'); const live = orders.filter(o => o.paidOn).flatMap(o => [o, ...(o.void ? [{ ...o, paidOn: o.voidOn, sum: -o.sum }] : [])]);
   const check = async (a, z, title) => {
     const inn = d => d >= a && d <= z, S = k => live.filter(o => inn(o.paidOn) && (!k || o.pay == k)).reduce((t, o) => t + o.sum, 0), T = sp.filter(x => inn(x.day)).reduce((t, x) => t + x.amt, 0);
     await has(p, '#rTitle', title); await has(p, '#figs', rs(S())); await has(p, '#figs', rs(T)); await has(p, '#figs', rs(S() - T)); await has(p, '#sum', rs(S('Cash'))); await has(p, '#sum', rs(S('UPI')));

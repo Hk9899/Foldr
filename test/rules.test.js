@@ -21,6 +21,14 @@ test('worked example', () => {
   A.equal(day(S, '2026-03-11').diff, null);
   A.equal(report(S, '2026-04-01', '2026-04-30').cash, 9900);
 });
+test('money given back counts on the day it is given back', () => {
+  const at = (paidOn, voidOn) => o(9, 60000, { pay: 'Cash', paidOn, void: true, voidOn }), S = { days: { '2026-03-10': { open: 0, count: 60000 } }, spend: [], bills: [at('2026-03-10', '2026-04-02')] };
+  let d = day(S, '2026-03-10'); A.deepEqual([d.cash, d.back, d.diff], [60000, 0, 0], 'the counted day stays right');
+  d = day(S, '2026-04-02'); A.deepEqual([d.cash, d.back, d.expected], [-60000, 60000, 0]);
+  const m = (a, b) => { const r = report(S, a, b), c = r.customers[0]; return [r.cash, r.rows.length, c?.n, c?.Cash]; };
+  A.deepEqual(m('2026-03-01', '2026-03-31'), [60000, 1, 1, 60000]); A.deepEqual(m('2026-04-01', '2026-04-30'), [-60000, 1, 0, -60000]); A.deepEqual(m('2026-03-01', '2026-04-30'), [0, 2, undefined, undefined]);
+  S.days = {}; S.bills = [at('2026-03-10', '2026-03-10'), at('2026-03-11')]; A.deepEqual(m('2026-03-01', '2026-03-31'), [0, 0, undefined, undefined], 'given back on the same day, or an old record without the day');
+});
 test('customers match by phone, else by name', () => {
   const p = { pay: 'Cash', paidOn: '2026-03-10' }, c = report({ days: {}, spend: [], bills: [o(1, 100, { ...p, who: 'Meena', tel: '9876543210' }), o(2, 100, { ...p, who: 'Meena K', tel: '9876543210' }), o(3, 100, { ...p, who: 'Ravi' }), o(4, 100, { ...p, who: 'ravi' }), o(5, 100, { ...p, who: 'Meena' })] }, '2026-03-01', '2026-03-31').customers;
   A.deepEqual(c.map(x => x.n).sort(), [1, 2, 2]);

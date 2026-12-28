@@ -91,8 +91,8 @@ api.post('/orders/:no/step', async c => {
   const r = to == 'ready' && from == 'received' ? await db.query(`update orders set st = 'ready' where no = $1 and st = 'received' and not void`, [no])
     : to == 'collected' && from == 'ready' && ['Cash', 'UPI'].includes(pay) ? await db.query(`update orders set st = 'collected', done = $2, pay = $3, paid_on = $2, at_pickup = true where no = $1 and st = 'ready' and not void and pay is null`, [no, t, pay])
     : to == 'collected' && from == 'ready' ? await db.query(`update orders set st = 'collected', done = $2 where no = $1 and st = 'ready' and not void and pay is not null`, [no, t])
-    // going back also removes a payment taken when collecting
-    : to == 'back' && from == 'collected' ? await db.query(`update orders set st = 'ready', done = null, told = null, pay = case when at_pickup then null else pay end, paid_on = case when at_pickup then null else paid_on end, at_pickup = false where no = $1 and st = 'collected' and not void`, [no])
+    // going back also removes a payment taken when collecting, but only on the same day: a day that was counted never changes
+    : to == 'back' && from == 'collected' ? await db.query(`update orders set st = 'ready', done = null, told = null, pay = case when at_pickup and paid_on = $2 then null else pay end, paid_on = case when at_pickup and paid_on = $2 then null else paid_on end, at_pickup = false where no = $1 and st = 'collected' and not void`, [no, t])
     : to == 'back' && from == 'ready' ? await db.query(`update orders set st = 'received', told = null where no = $1 and st = 'ready' and not void`, [no])
     : fail(400, 'Something went wrong. Please try again.');
   if (!r.rowCount) fail(409, CHANGED);
@@ -100,7 +100,9 @@ api.post('/orders/:no/step', async c => {
 });
 api.post('/orders/:no/void', async c => {
   const no = number(c), v = (await body(c)).void === true;
-  await db.query('update orders set void = $2, void_on = $3 where no = $1 and void <> $2', [no, v, v ? today() : null]);
+  const t = today(), { rows: [o] } = await db.query('select void, pay, void_on from orders where no = $1', [no]);
+  if (!v && o?.void && o.pay && o.void_on != t) fail(409, 'The money was given back on another day. Please make a new order.');
+  await db.query('update orders set void = $2, void_on = $3 where no = $1 and void <> $2', [no, v, v ? t : null]);
   return reply(c);
 });
 api.post('/orders/:no/told', async c => {

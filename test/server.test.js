@@ -10,6 +10,7 @@ const T = todayIn('Asia/Kolkata'), PASS = 'washandiron1';
 let cookie = '';
 const go = (method, path, data, h = {}) => app.request('http://localhost' + path, { method, headers: { cookie, origin: 'http://localhost', ...(data && { 'content-type': 'application/json' }), ...h }, body: data && JSON.stringify(data) });
 const ok = async (...a) => { const r = await go(...a), j = await r.json(); A.equal(r.status, 200, JSON.stringify(j)); return j; };
+const step = (no, from, to, pay) => go('POST', `/api/orders/${no}/step`, { from, to, pay });
 const login = password => go('POST', '/api/auth/sign-in/email', { email: 'owner@example.com', password });
 const order = x => ({ key: randomUUID(), who: 'Meena <b>', tel: '9876543210', due: add(T, 2), pay: '', items: [{ g: 'Shirt', v: 'Iron', q: '3', p: '20' }], ...x });
 
@@ -35,7 +36,7 @@ test('an order from start to finish', async () => {
   const o = order(); await ok('POST', '/api/orders', o); s = await ok('POST', '/api/orders', o);
   A.equal(s.bills.length, 1, 'saving twice makes one order'); A.equal(s.prices['Shirt, iron'], 2000);
   s = await ok('POST', '/api/orders', order({ pay: 'UPI' })); A.deepEqual(s.bills.map(b => b.no), [1, 2]); A.equal(s.bills[1].paidOn, T);
-  const step = (no, from, to, pay) => go('POST', `/api/orders/${no}/step`, { from, to, pay }), b = async () => (await ok('GET', '/api/state')).bills[0];
+  const b = async () => (await ok('GET', '/api/state')).bills[0];
   A.equal((await step(1, 'ready', 'collected', 'Cash')).status, 409, 'not ready yet');
   A.equal((await step(1, 'received', 'ready')).status, 200); A.equal((await step(1, 'received', 'ready')).status, 409, 'changed on another phone');
   await ok('POST', '/api/orders/1/told', {}); A.equal((await b()).told, T);
@@ -47,6 +48,14 @@ test('an order from start to finish', async () => {
   A.equal((await ok('GET', '/api/state')).bills[1].pay, 'UPI');
   await ok('POST', '/api/orders/1/void', { void: true }); A.equal((await step(1, 'ready', 'back')).status, 409); x = await b(); A.deepEqual([x.void, x.voidOn], [true, T]);
   await ok('POST', '/api/orders/1/void', { void: false }); A.equal((await b()).void, false);
+});
+test('money given back on a later day leaves the counted day alone', async () => {
+  const Y = add(T, -1), two = async () => { const x = (await ok('GET', '/api/state')).bills[1]; return [x.st, x.pay, x.paidOn, x.void, x.voidOn]; };
+  await db.query(`update orders set st = 'collected', done = $1, paid_on = $1, at_pickup = true where no = 2`, [Y]);
+  A.equal((await step(2, 'collected', 'back')).status, 200); A.deepEqual(await two(), ['ready', 'UPI', Y, false, undefined]);
+  await ok('POST', '/api/orders/2/void', { void: true }); A.deepEqual(await two(), ['ready', 'UPI', Y, true, T]); await ok('POST', '/api/orders/2/void', { void: false });
+  await db.query(`update orders set void = true, void_on = $1 where no = 2`, [Y]); A.equal((await go('POST', '/api/orders/2/void', { void: false })).status, 409);
+  await db.query(`update orders set void = false, void_on = null where no = 2`);
 });
 test('ten phones saving together get ten different numbers', async () => {
   await Promise.all(Array.from({ length: 10 }, () => ok('POST', '/api/orders', order())));

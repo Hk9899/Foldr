@@ -1,7 +1,8 @@
 // Backup, updates and opening without internet, for the Foldr that lives in one phone.
+import { problems } from './problems.js';
 import { installed, ios, use } from './store.js';
 import { newVersion, saveFile, say } from '../public/main.js';
-import { add, nice, todayIn } from '../public/rules.js';
+import { add, nice, todayIn, wa } from '../public/rules.js';
 import { empty, fromBackup, toBackup } from './shop.js';
 
 const $ = i => document.getElementById(i), today = () => todayIn('Asia/Kolkata'), many = n => n + (n == 1 ? ' order' : ' orders');
@@ -49,6 +50,21 @@ if ('serviceWorker' in navigator && !window.Phone) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r => document.addEventListener('visibilitychange', () => document.hidden || r.update().catch(() => {})), console.error);
   navigator.serviceWorker.addEventListener('controllerchange', () => had && newVersion());
+}
+
+// the report opens in WhatsApp, so the person sees it and chooses who gets it
+const report = () => {
+  const l = problems();
+  $('helpText').textContent = l.length ? 'Something went wrong in the app before. Send a report to the person who looks after Foldr.' : 'If something does not work, send a report to the person who looks after Foldr.';
+  $('helpSend').href = wa({ tel: '' }, `Foldr problem report\n${$('ver').textContent}\n${navigator.userAgent.match(/\(([^)]*)\)/)?.[1] ?? ''}\n\n${l.slice(-5).join('\n') || 'No fault was noticed.'}\n\nWhat happened: `);
+};
+report(); addEventListener('hashchange', report);
+
+// the phone's own fingerprint or PIN, asked by the Android app
+if (window.Phone?.setLock) {
+  const draw = () => $('lock').setAttribute('aria-checked', Phone.hasLock());
+  $('lockCard').hidden = false; draw();
+  $('lock').addEventListener('click', () => { const on = !Phone.hasLock(); $('lockSaid').textContent = Phone.setLock(on) ? '' : 'First set a screen lock in the settings of this phone.'; draw(); });
 }
 
 // Inside the Android app a backup is also saved every day, in a folder the person chose once. The app keeps the last 7 days.

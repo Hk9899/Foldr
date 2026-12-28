@@ -1,4 +1,4 @@
-import { add, addM, amount, billTable, billText, checkOrder, checkSpend, day, esc, find, fmt, isKg, ITEMS, label, money, nice, paid, parse, plain, qty, range, readyText, report, SERVICES, short, signed, sum, telBad, todayIn, total, wa, WHO } from './rules.js';
+import { add, addM, amount, backOn, billTable, billText, checkOrder, checkSpend, day, esc, find, fmt, isKg, ITEMS, label, money, nice, paid, parse, plain, qty, range, readyText, report, SERVICES, short, signed, sum, telBad, todayIn, total, wa, WHO } from './rules.js';
 
 const $ = i => document.getElementById(i), on = (i, f, e = 'click') => $(i).addEventListener(e, f);
 const SCREENS = ['home', 'bills', 'daily', 'spending', 'reports', 'settings'], F = ['open', 'count'];
@@ -130,7 +130,7 @@ function drawHome() {
 function drawTag() {
   // a box cannot hold less than nothing, so one of the entries is wrong and "extra" would mislead
   const r = day(S, cur), d = r.diff, wrong = r.expected < 0;
-  $('dCash').textContent = money(r.cash); $('dOut').textContent = money(r.drawer); $('dShould').textContent = wrong ? 'Please check' : money(r.expected); $('dShould').className = wrong ? 'short' : '';
+  $('dCash').textContent = money(r.cash + r.back); $('dBackL').hidden = !r.back; $('dBack').textContent = money(r.back); $('dOut').textContent = money(r.drawer); $('dShould').textContent = wrong ? 'Please check' : money(r.expected); $('dShould').className = wrong ? 'short' : '';
   const [cls, big, tip] = wrong ? ['short', 'Please check', `You spent ${money(r.drawer)} cash, but the box had only ${money(r.open + r.cash)}. Is "Cash in the box this morning" right? Or was something paid from the bank or UPI? Then change it in Spending.`]
     : d == 0 ? ['', 'All correct', 'The cash in the box is right.'] : d < 0 ? ['short', money(-d) + ' missing', 'Did you spend cash and forget to add it here?'] : ['short', money(d) + ' extra', 'Did you forget to mark an order as paid in cash?'];
   $('dRes').hidden = d == null && !wrong; $('dRes').innerHTML = `<p class="big ${cls}">${big}</p><p>${tip}</p>`;
@@ -166,9 +166,9 @@ const opened = new Set(), line = (k, name) => matchMedia('(max-width:480px)').ma
 function drawCols() {
   const { r, a, b } = rep, l = []; for (let d = a; d <= b; d = add(d, 1)) { const x = r.rows.find(x => x.d == d); l.push({ d, cash: x?.cash ?? 0, upi: x?.upi ?? 0, all: x ? x.cash + x.upi : 0 }); }
   const best = l.reduce((m, x) => x.all > m.all ? x : m), on = l.find(x => x.d == col) ?? best;
-  $('rDays').hidden = !best.all; if (!best.all) return;
+  $('rDays').hidden = best.all <= 0; if (best.all <= 0) return;
   $('rSays').innerHTML = `${on == best ? 'Best day: ' : ''}<b>${nice(on.d)}, ${money(on.all)}</b><br>Cash ${money(on.cash)}, UPI ${money(on.upi)}`;
-  $('cols').innerHTML = l.map((x, i) => `<button type="button" tabindex="-1" data-d="${x.d}" class="${x == on ? 'on' : ''}"><i style="height:${x.all / best.all * 100}%"></i><span>${mode == 'week' ? fmt(x.d, { weekday: 'short' }) : i % 7 ? '' : i + 1}</span></button>`).join('');
+  $('cols').innerHTML = l.map((x, i) => `<button type="button" tabindex="-1" data-d="${x.d}" class="${x == on ? 'on' : ''}"><i style="height:${Math.max(0, x.all) / best.all * 100}%"></i><span>${mode == 'week' ? fmt(x.d, { weekday: 'short' }) : i % 7 ? '' : i + 1}</span></button>`).join('');
 }
 const boxSays = x => x.expected < 0 ? 'Please check' : x.diff == null ? 'Not counted' : x.diff == 0 ? 'All correct' : money(Math.abs(x.diff)) + (x.diff < 0 ? ' missing' : ' extra');
 function drawReport() {
@@ -183,7 +183,7 @@ function drawReport() {
   $('cust').innerHTML = r.customers.map(c => `${line('c', c.who)}<td>${c.n}<td>${money(c.Cash)}<td>${money(c.UPI)}<td>${money(c.Cash + c.UPI)}`).join('') || '<tr class="none"><td colspan="5">No sales in this period.';
   $('rBox').hidden = !S.daily;
   const td = (k, v, c = '') => `<td data-l="${k}" class="${c}">${v}`;
-  $('box').innerHTML = r.rows.filter(x => x.box).map(x => `${line('b', nice(x.d))}${td('In the morning', money(x.open))}${td('Customers paid', money(x.cash))}${td('Cash spent', money(x.drawer))}${td('Should be', x.expected < 0 ? '' : money(x.expected))}${td('Counted at night', x.count == null ? 'Not yet' : money(x.count))}${td('Result', boxSays(x), x.expected < 0 || x.diff ? 'neg' : x.diff == 0 ? 'right' : '')}</tr>`).join('') || '<tr class="none"><td colspan="7">Nothing in Daily cash in this period.';
+  $('box').innerHTML = r.rows.filter(x => x.box).map(x => `${line('b', nice(x.d))}${td('In the morning', money(x.open))}${td('Customers paid', money(x.cash + x.back) + (x.back ? `<br>${money(x.back)} given back` : ''))}${td('Cash spent', money(x.drawer))}${td('Should be', x.expected < 0 ? '' : money(x.expected))}${td('Counted at night', x.count == null ? 'Not yet' : money(x.count))}${td('Result', boxSays(x), x.expected < 0 || x.diff ? 'neg' : x.diff == 0 ? 'right' : '')}</tr>`).join('') || '<tr class="none"><td colspan="7">Nothing in Daily cash in this period.';
   $('sum').innerHTML = [['Cash sales', money(r.cash)], ['UPI sales', money(r.upi)], ['Salaries, all employees', money(r.salary)], ...(S.daily ? [['Cash missing or extra', signed(r.diff)]] : [])].map(([k, v]) => `<dt>${k}<dd>${v}`).join('');
   const tr = (n, x, top = `<tr><td>${n}`) => `${top}<td>${money(x.cash)}<td>${money(x.upi)}<td>${money(x.spend)}<td class="${x.cash + x.upi < x.spend ? 'neg' : ''}">${money(x.cash + x.upi - x.spend)}</tr>`;
   $('rows').innerHTML = r.rows.map(x => tr('', x, line('d', nice(x.d)))).join(''); $('foot').innerHTML = tr('Total', r);
@@ -199,7 +199,7 @@ export function saveFile(name, type, text) {
 on('rPrint', () => {
   const { a, b } = rep, inside = x => x.date >= a && x.date <= b, d = x => fmt(x, { day: 'numeric', month: 'short' }), ST = { received: 'Not ready', ready: 'Ready', collected: 'Collected' };
   const orders = S.bills.filter(inside), spend = S.spend.filter(inside).sort((x, y) => x.date.localeCompare(y.date));
-  $('recs').innerHTML = `<h2>All orders received</h2><table><thead><tr><th>No.<th>Day<th>Customer<th>Clothes<th>Total<th>Payment<th>Now</thead><tbody>${orders.map(x => `<tr><td>${x.no}<td>${d(x.date)}<td>${esc(x.who)}${x.tel ? '<br>' + esc(x.tel) : ''}<td>${x.items.map(i => esc(i.s) + ': ' + qty(i)).join('<br>')}<td>${money(total(x))}<td>${x.pay ? x.pay + '<br>' + d(x.paidOn) : 'Not paid'}<td>${x.void ? 'Cancelled' : ST[x.st]}</tr>`).join('') || '<tr><td colspan="7">No orders on these days.'}</tbody></table>
+  $('recs').innerHTML = `<h2>All orders received</h2><table><thead><tr><th>No.<th>Day<th>Customer<th>Clothes<th>Total<th>Payment<th>Now</thead><tbody>${orders.map(x => `<tr><td>${x.no}<td>${d(x.date)}<td>${esc(x.who)}${x.tel ? '<br>' + esc(x.tel) : ''}<td>${x.items.map(i => esc(i.s) + ': ' + qty(i)).join('<br>')}<td>${money(total(x))}<td>${x.pay ? x.pay + '<br>' + d(x.paidOn) : 'Not paid'}<td>${x.void ? 'Cancelled' + (backOn(x) ? '<br>money back ' + d(backOn(x)) : '') : ST[x.st]}</tr>`).join('') || '<tr><td colspan="7">No orders on these days.'}</tbody></table>
 <h2>All spending</h2><table><thead><tr><th>Day<th>What for<th>Paid from<th>Note<th>Amount</thead><tbody>${spend.map(x => `<tr><td>${d(x.date)}<td>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}<td>${x.from == 'bank' ? 'Bank or UPI' : 'Cash box'}<td>${esc(x.note)}<td>${money(x.amt)}</tr>`).join('') || '<tr><td colspan="5">No spending on these days.'}</tbody></table>`;
   const name = `foldr-records-${a}-to-${b}`, was = document.title;
   if (window.Phone) Phone.print(name); else { document.title = name; print(); document.title = was; }
@@ -311,11 +311,11 @@ function drawBills() {
   $('bDayT').textContent = (cur == t ? 'Today' : nice(cur)) + ': cash ' + money(paid(S, cur, 'Cash')) + ', UPI ' + money(paid(S, cur, 'UPI'));
   const b = S.bills.find(x => x.no == shown); $('bill').hidden = !b; $('bills').classList.toggle('one', !!b); bar();
   if (b) {
-    const step = b.void ? 'Cancelled, not counted in sales' : b.st == 'received' ? 'Not ready yet. Promised for ' + nice(b.due) : b.st == 'ready' ? 'Ready to collect' : 'Collected on ' + nice(b.done);
+    const gave = backOn(b), step = b.void ? 'Cancelled' + (gave ? `. ${money(total(b))} given back on ${nice(gave)}` : '') : b.st == 'received' ? 'Not ready yet. Promised for ' + nice(b.due) : b.st == 'ready' ? 'Ready to collect' : 'Collected on ' + nice(b.done);
     const go = b.void ? '' : b.st == 'received' ? '<button class="main" data-s="ready">Clothes are ready</button>'
       : b.st == 'ready' ? `<a class="main" data-m href="${esc(wa(b, readyText(b)))}" target="_blank" rel="noopener">${b.told ? 'Send ready message again' : 'Tell customer: clothes are ready'}</a>` + (b.told ? `<p>Message opened on ${nice(b.told)}.</p>` : '') + (b.pay ? '<button class="pay" data-s="collected">Collected</button>' : `<button class="pay" data-s="collected" data-p="Cash">${ic('cash')}Collected, paid cash</button><button class="pay" data-s="collected" data-p="UPI">${ic('upi')}Collected, paid UPI</button>`) : '';
     const share = b.void ? '' : `<a href="${esc(wa(b, billText(b, link(b))))}" target="_blank" rel="noopener">Send bill on WhatsApp</a>`;
-    $('bill').innerHTML = `<div class="tag"><h2>${esc(b.who)}</h2><p>Received ${nice(b.date)}${b.tel ? '<br>' + esc(b.tel) : ''}</p>${b.void ? '' : `<ol class="steps">${['Received', 'Ready', 'Collected'].map((x, i) => `<li class="${i <= ['received', 'ready', 'collected'].indexOf(b.st) ? 'on' : ''}">${x}</li>`).join('')}</ol>`}${billTable(b)}<p style="margin:10px 0 0"><b>${step}</b><br>${b.pay ? 'Paid by ' + b.pay : 'Not paid yet'}</p></div><div class="row act">${go}${share}${b.void || b.pay ? '' : '<button data-ed>Edit order</button>'}${b.void ? '<button data-v>Restore order</button>' : `<button data-more>More</button><div class="row rest" hidden><button data-c>${S.local ? 'Copy bill' : 'Copy bill link'}</button>${b.st == 'received' ? '' : '<button data-s="back">Go back one step</button>'}<button data-v>Cancel order</button></div>`}</div>`;
+    $('bill').innerHTML = `<div class="tag"><h2>${esc(b.who)}</h2><p>Received ${nice(b.date)}${b.tel ? '<br>' + esc(b.tel) : ''}</p>${b.void ? '' : `<ol class="steps">${['Received', 'Ready', 'Collected'].map((x, i) => `<li class="${i <= ['received', 'ready', 'collected'].indexOf(b.st) ? 'on' : ''}">${x}</li>`).join('')}</ol>`}${billTable(b)}<p style="margin:10px 0 0"><b>${step}</b><br>${b.pay ? 'Paid by ' + b.pay : 'Not paid yet'}</p></div><div class="row act">${go}${share}${b.void || b.pay ? '' : '<button data-ed>Edit order</button>'}${b.void ? gave && gave != today() ? '' : '<button data-v>Restore order</button>' : `<button data-more>More</button><div class="row rest" hidden><button data-c>${S.local ? 'Copy bill' : 'Copy bill link'}</button>${b.st == 'received' ? '' : '<button data-s="back">Go back one step</button>'}<button data-v>${b.pay ? `Cancel order and give ${money(total(b))} back` : 'Cancel order'}</button></div>`}</div>`;
     $('bill').dataset.no = b.no;
   }
   // the list is the day's work: what is late or due first, and who still has to be told

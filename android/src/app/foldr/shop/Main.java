@@ -1,6 +1,7 @@
 package app.foldr.shop;
 
 import android.app.Activity;
+import android.app.KeyguardManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -9,9 +10,11 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.provider.DocumentsContract;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -33,10 +36,12 @@ import java.util.Map;
 public class Main extends Activity {
   // The records belong to this address. Changing it would hide every record already in the phone.
   static final String HOME = "https://foldr.invalid/";
-  static final int SAVE = 1, OPEN = 2, FOLDER = 3, KEEP = 7;
+  static final int SAVE = 1, OPEN = 2, FOLDER = 3, LOCK = 4, KEEP = 7;
+  static final long AWAY = 60000; // sending a WhatsApp message and coming back does not ask again
   WebView web;
   ValueCallback<Uri[]> chosen;
   String text;
+  boolean open, asking; long left;
 
   @Override protected void onCreate(Bundle state) {
     super.onCreate(state);
@@ -66,6 +71,18 @@ public class Main extends Activity {
     web.loadUrl(HOME);
   }
 
+  KeyguardManager guard() { return (KeyguardManager) getSystemService(KEYGUARD_SERVICE); }
+  boolean locked() { return kept().getBoolean("lock", false); }
+  @Override protected void onStart() {
+    super.onStart();
+    if (asking || !locked() || open && SystemClock.elapsedRealtime() - left < AWAY) return;
+    // no answer means the phone's own lock was removed: then there is nothing to ask, and the shop must still reach its records
+    Intent i = guard().createConfirmDeviceCredentialIntent("Foldr", "Unlock to open Foldr");
+    open = i == null; asking = !open; web.setVisibility(open ? View.VISIBLE : View.INVISIBLE);
+    if (asking) startActivityForResult(i, LOCK);
+  }
+  @Override protected void onStop() { super.onStop(); if (!asking) left = SystemClock.elapsedRealtime(); }
+
   boolean go(Intent i, int code) {
     try { if (code == 0) startActivity(i); else startActivityForResult(i, code); return true; }
     catch (ActivityNotFoundException e) { Toast.makeText(this, "This phone has no app for that.", Toast.LENGTH_LONG).show(); return false; }
@@ -81,6 +98,11 @@ public class Main extends Activity {
   }
 
   @Override protected void onActivityResult(int code, int result, Intent data) {
+    if (code == LOCK) {
+      asking = false; open = result == RESULT_OK; left = SystemClock.elapsedRealtime();
+      if (open) web.setVisibility(View.VISIBLE); else finish();
+      return;
+    }
     Uri u = result == RESULT_OK && data != null ? data.getData() : null;
     if (code == OPEN && chosen != null) { chosen.onReceiveValue(u == null ? null : new Uri[] { u }); chosen = null; }
     if (code == FOLDER) {
@@ -139,6 +161,12 @@ public class Main extends Activity {
 
   /** What the screens may ask the phone to do. */
   class Phone {
+    @JavascriptInterface public boolean hasLock() { return locked(); }
+    // false when the phone itself has no fingerprint, PIN or pattern
+    @JavascriptInterface public boolean setLock(boolean on) {
+      if (on && !guard().isDeviceSecure()) return false;
+      open = true; return kept().edit().putBoolean("lock", on).commit();
+    }
     // the person picks the place: this phone, or Google Drive
     @JavascriptInterface public void save(final String name, final String type, final String body) {
       runOnUiThread(new Runnable() { public void run() {
