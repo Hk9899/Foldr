@@ -1,0 +1,33 @@
+# Foldr
+
+A shop app for a small washing and ironing business in India: orders, bills, daily cash, spending, reports. `README.md` says how it runs, `DESIGN.md` how it looks. Read both before a change.
+
+## Where things stand
+- What the client uses is an **Android app file on one phone**. No website and no monthly cost: that was decided, do not bring back hosting. The many-phones version (`app.js`, `db.js`, `render-online.yaml`) is kept but not in use.
+- The newest code is on the branch `claude/clothes-line`. `main` is still 1.11. Ask before merging to `main`: the owner and the client have not yet said they like the 1.20 look.
+- The version is 1.(number of commits), so make one commit for each release. The last file given out is Foldr-1.20.apk; the commit that added this file used up 1.21, so the next is 1.22.
+- Not yet tried on a real phone: the 1.20 look, "Lock Foldr", automatic backup.
+
+## Decisions, do not undo without asking
+- The people using it have little computer knowledge: everyday words, few boxes, phone size first.
+- Rupees only. The clock is India time. Iron is the first and preselected service.
+- Prices are typed on each order. There is no price list.
+- Daily cash is box cash only; no UPI total there. It can be turned off in Settings.
+- Phone numbers have exactly 10 digits, or are left empty.
+- The "ready" message opens WhatsApp and the owner presses send.
+- Everyone who can open the app sees all screens; no owner PIN.
+- Looks already turned down: laundry tags (1.15), big colour buttons (1.16), dark pink on white (1.18), like WhatsApp.
+
+## Known and still open
+- Every change rewrites all records (`phone/store.js`); it gets slow with many thousands of orders.
+- `public/main.js` holds all screens, and the order rules exist twice (`app.js`, `phone/shop.js`): change both.
+- Pay later and part payment are not built; it was never confirmed that the shop gives credit.
+
+## The signing key
+- It is two files, `foldr.jks` and `password.txt`, kept outside this folder. Ask the owner where.
+- Never delete, replace or remake it. With another key the phone refuses updates, and removing the app erases the shop's records.
+- Never show the password in chat or in output, and never put either file in Git.
+- `android/build.sh` needs Ubuntu packages; on Windows run it in WSL. Pass the password without showing it: `KEY=<path>/foldr.jks KEY_PASS="$(cat <path>/password.txt)" sh android/build.sh Foldr-1.N.apk`
+
+## ruflo
+The owner wants ruflo used for work on Foldr. Install it outside this folder and run it on a copy of the code, because it writes files where it runs. `ruflo analyze complexity . --threshold 10` before and after a change is the useful check. It does not replace the tests or trying the screens.
