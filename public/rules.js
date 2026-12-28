@@ -86,9 +86,22 @@ export function checkSpend(raw, today) {
 export const backOn = b => b.void && b.pay ? b.voidOn ?? b.paidOn : undefined;
 const back = (S, d, pay) => sum(S.bills.filter(b => backOn(b) == d && b.paidOn != d && b.pay == pay), total);
 export const paid = (S, d, pay) => sum(S.bills.filter(b => b.paidOn == d && backOn(b) != d && b.pay == pay), total) - back(S, d, pay);
+// cash that came into the box, less what was spent from it, on the days from a to b
+const moved = (S, a, b) => {
+  const inside = d => d >= a && d <= b;
+  return sum(S.bills.filter(x => x.pay == 'Cash'), x => total(x) * (inside(x.paidOn) - inside(backOn(x)))) - sum(S.spend.filter(x => x.from == 'drawer' && inside(x.date)), x => x.amt);
+};
+// the last day before d on which somebody typed what was in the box
+export const lastTyped = (S, d) => Object.keys(S.days).filter(k => k < d && (S.days[k].count ?? S.days[k].open) != null).sort().pop();
+// what the box starts the day with: the last count, and the cash of the days since then that nobody counted
+function start(S, d) {
+  const k = lastTyped(S, d); if (!k) return 0;
+  const { open, count } = S.days[k];
+  return Math.max(0, (count ?? open) + moved(S, count == null ? k : add(k, 1), add(d, -1)));
+}
 export function day(S, d) {
-  const r = S.days[d] || {}, last = Object.keys(S.days).filter(k => k < d && S.days[k].count != null).sort().pop();
-  const open = r.open ?? (last ? S.days[last].count : 0), count = r.count ?? null;
+  const r = S.days[d] || {};
+  const open = r.open ?? start(S, d), count = r.count ?? null;
   const drawer = sum(S.spend.filter(x => x.date == d && x.from == 'drawer'), x => x.amt);
   const cash = paid(S, d, 'Cash'), upi = paid(S, d, 'UPI'), expected = open + cash - drawer;
   return { open, count, cash, upi, back: back(S, d, 'Cash'), drawer, expected, diff: count == null ? null : count - expected };

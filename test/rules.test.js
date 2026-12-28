@@ -21,6 +21,13 @@ test('worked example', () => {
   A.equal(day(S, '2026-03-11').diff, null);
   A.equal(report(S, '2026-04-01', '2026-04-30').cash, 9900);
 });
+test('a day that nobody counted is not lost', () => {
+  const S = { days: { '2026-03-10': { open: 0, count: 100000 }, '2026-03-13': { open: 20000 } }, bills: [o(1, 50000, { pay: 'Cash', paidOn: '2026-03-11' }), o(2, 7000, { pay: 'UPI', paidOn: '2026-03-11' }), o(3, 3000, { pay: 'Cash', paidOn: '2026-03-10' }), o(4, 1000, { pay: 'Cash', paidOn: '2026-03-13' }), o(5, 900, { pay: 'Cash', paidOn: '2026-03-11', void: true, voidOn: '2026-03-12' })], spend: [{ date: '2026-03-12', cat: 'Tea', who: '', amt: 2000, from: 'drawer' }, { date: '2026-03-12', cat: 'Rent', who: '', amt: 9000, from: 'bank' }] };
+  A.equal(day(S, '2026-03-11').open, 100000); A.equal(day(S, '2026-03-12').open, 150900); A.equal(day(S, '2026-03-14').open, 21000, 'from the typed morning cash');
+  delete S.days['2026-03-13']; A.equal(day(S, '2026-03-13').open, 148000);
+  S.days['2026-03-13'] = { count: 149000 }; A.equal(day(S, '2026-03-13').diff, 0);
+  S.spend.push({ date: '2026-03-12', cat: 'Salary', who: 'Ravi', amt: 900000, from: 'drawer' }); A.equal(day(S, '2026-03-13').open, 0, 'never less than nothing');
+});
 test('money given back counts on the day it is given back', () => {
   const at = (paidOn, voidOn) => o(9, 60000, { pay: 'Cash', paidOn, void: true, voidOn }), S = { days: { '2026-03-10': { open: 0, count: 60000 } }, spend: [], bills: [at('2026-03-10', '2026-04-02')] };
   let d = day(S, '2026-03-10'); A.deepEqual([d.cash, d.back, d.diff], [60000, 0, 0], 'the counted day stays right');

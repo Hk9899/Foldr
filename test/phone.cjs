@@ -65,7 +65,7 @@ const env = { ...process.env, PORT, APP_URL: U, BETTER_AUTH_SECRET: 'x'.repeat(4
     await fill(p, 'Half typed', '1');
     let v = 'new'; const fake = async r => { const x = await r.fetch(), j = await x.json(); await r.fulfill({ response: x, json: { ...j, version: v } }); };
     await p.route('**/api/state*', fake); await p.evaluate(() => dispatchEvent(new Event('online'))); await has(p, '#msg', 'new version'); A.equal(await p.inputValue('#bWho'), 'Half typed'); await pic(p, '10-new-version');
-    await Promise.all([p.waitForNavigation(), p.click('#msg button')]); await p.waitForSelector('nav:visible'); v = 'newer';
+    await Promise.all([p.waitForNavigation(), p.click('#msg button')]); await p.waitForSelector('nav:visible'); await home(p); await p.click('#bNew'); await has(p, '#bSum', '1 Shirt'); await p.click('#bClear'); v = 'newer';
     await Promise.all([p.waitForNavigation(), p.evaluate(() => dispatchEvent(new Event('online')))]); await p.waitForSelector('nav:visible');
     // every screen fits small and large phones, and computers
     for (const w of [320, 390, 1280]) for (const h of ['new', 'bills', 'daily', 'spending', 'reports', 'settings']) {

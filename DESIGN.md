@@ -29,7 +29,7 @@ A letter F made from one folded cloth: the white part is folded over the pink pa
 |---|---|---|
 | `.go`, `.new`, `.act .main` | The one next step | One filled button on a screen, not two |
 | `button` | Everything else | White with a line. Off: 40% strength. While saving: `aria-busy` |
-| `.rdy` | Ready or Tell in a list row | Outline only. Marking ready keeps the list open; the message offers "Open" |
+| `.rdy` | Ready or Tell in a list row | Outline only. Marking ready keeps the list open; the message offers "Undo" |
 | `.pick` | Choices as pictures | Drawn from a real `<select data-pick>`, which keyboards and screen readers use |
 | `#bPics .pc` | Count clothes | The whole row adds one. Minus stays away from the middle of the row |
 | `.ticket`, `#list li` | One order, one entry | Amount always at the right. The whole row opens it |
