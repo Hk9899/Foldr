@@ -1,4 +1,4 @@
-import { add, addM, amount, backOn, billTable, billText, checkOrder, checkSpend, day, esc, find, fmt, isKg, ITEMS, label, money, nice, paid, parse, plain, qty, range, readyText, report, SERVICES, short, signed, sum, telBad, todayIn, total, wa, WHO } from './rules.js';
+import { add, addM, amount, backOn, billTable, billText, checkOrder, checkSpend, day, esc, find, fmt, isKg, ITEMS, label, lastTyped, money, nice, paid, parse, plain, qty, range, readyText, report, SERVICES, short, signed, sum, telBad, todayIn, total, wa, WHO } from './rules.js';
 
 const $ = i => document.getElementById(i), on = (i, f, e = 'click') => $(i).addEventListener(e, f);
 const SCREENS = ['home', 'bills', 'daily', 'spending', 'reports', 'settings'], F = ['open', 'count'];
@@ -78,7 +78,7 @@ async function start() {
   try { take(await call('GET', '/state')); } catch (e) { if (e.net || e.status) { $('wait').textContent = e.message; say(e.message, 'Try again', start); } return; }
   $('wait').hidden = $('login').hidden = true; document.querySelector('header').hidden = false;
   document.querySelectorAll('[data-pick]').forEach(pick);
-  if (!$('bDue').value) $('bDue').value = add(today(), 2);
+  if (!$('bDue').value) bringBack();
   cur ??= today(); mon ??= addM(cur, 0); at ??= cur; if (!$('fDate').value) form();
   draw();
 }
@@ -87,7 +87,7 @@ on('login', async e => {
   try { await call('POST', '/auth/sign-in/email', { email: $('lMail').value.trim(), password: $('lPass').value }); $('lPass').value = ''; say(''); await start(); }
   catch (x) { $('lErr').textContent = x.net ? 'No internet. Check the connection and try again.' : x.status == 429 ? 'Too many tries. Wait one minute, then try again.' : 'The email or password is not right.'; $('lErr').hidden = false; }
 }, 'submit');
-on('out', async () => { if (await flush() === false) return; try { await call('POST', '/auth/sign-out', {}); location.reload(); } catch (e) { say(e.message); } });
+on('out', async () => { if (await flush() === false) return; try { await call('POST', '/auth/sign-out', {}); localStorage.removeItem(HALF); location.reload(); } catch (e) { say(e.message); } });
 
 // ---- showing the screens ----
 let cur, mon, at, mode = 'month', edit = null, gone = null, shown = null, tab = 'received';
@@ -136,10 +136,11 @@ function drawTag() {
   $('dRes').hidden = d == null && !wrong; $('dRes').innerHTML = `<p class="big ${cls}">${big}</p><p>${tip}</p>`;
 }
 function drawDaily() {
-  if (cur < S.from) return older(cur);
+  const last = lastTyped(S, cur), from = last < cur ? last : cur;
+  if (from < S.from) return older(from);
   $('dTitle').innerHTML = cur == today() ? `Today<small>${fmt(cur, { weekday: 'long', day: 'numeric', month: 'long' })}</small>` : `${fmt(cur, { weekday: 'long' })}<small>${fmt(cur, { day: 'numeric', month: 'long', year: 'numeric' })}</small>`;
   $('dNext').disabled = cur >= today(); const r = day(S, cur);
-  $('dHint').textContent = Object.keys(S.days).some(k => k < cur && S.days[k].count != null) ? "Filled in from the last count. Change it if you took money out." : 'Count it before the first customer.';
+  $('dHint').textContent = !last ? 'Count it before the first customer.' : S.days[last].count != null && last == add(cur, -1) ? 'Filled in from the last count. Change it if you took money out.' : 'Worked out from the last count and the cash since then. Change it if it is not right.';
   for (const f of F) { $(f).value = short(r[f]); $(f).removeAttribute('aria-invalid'); }
   const l = S.spend.filter(x => x.date == cur && x.from == 'drawer');
   $('dSpent').innerHTML = l.map(x => `<li><span>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}${x.note ? '. ' + esc(x.note) : ''}</span><b>${money(x.amt)}</b></li>`).join('');
@@ -173,7 +174,8 @@ function drawCols() {
 const boxSays = x => x.expected < 0 ? 'Please check' : x.diff == null ? 'Not counted' : x.diff == 0 ? 'All correct' : money(Math.abs(x.diff)) + (x.diff < 0 ? ' missing' : ' extra');
 function drawReport() {
   const [a, b] = range(mode, at), o = { day: 'numeric', month: 'short' };
-  if (a < S.from) return older(a);
+  const last = lastTyped(S, a), from = S.daily && last < a ? last : a;
+  if (from < S.from) return older(from);
   const r = report(S, a, b);
   $('rTitle').textContent = mode == 'month' ? fmt(a, { month: 'long', year: 'numeric' }) : fmt(a, o) + ' to ' + fmt(b, o);
   rep = { r, a, b }; drawCols();
@@ -256,7 +258,7 @@ function drawPics() {
 }
 // what the save button says: the total of the lines that are filled in
 function sumUp() {
-  drawDays(); drawPics();
+  drawDays(); drawPics(); keep();
   const c = checkOrder({ items: typed() }, today()), of = i => c.err.items[i].q || c.err.items[i].p ? 0 : amount(c.value.items[i]), t = sum(c.value.items.map((x, i) => of(i)), x => x);
   [...$('items').children].forEach((r, i) => r.querySelector('output').textContent = of(i) ? money(of(i)) : '');
   $('bSave').textContent = (step < 2 ? 'Next' : ord ? 'Save changes' : 'Save order') + (t ? ', ' + money(t) : '');
@@ -280,6 +282,22 @@ function drawDays() {
   if (box.firstChild?.dataset.due != t) box.innerHTML = [0, 1, 2, 3].map(n => { const d = add(t, n); return `<button type="button" data-due="${d}">${n > 1 ? fmt(d, { weekday: 'short' }) : n ? 'Tomorrow' : 'Today'}<small>${fmt(d, { day: 'numeric', month: 'short' })}</small></button>`; }).join('');
   for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.due == $('bDue').value);
 }
+// an order that is not saved yet is kept in this phone, because the phone may close the app at any time
+const HALF = 'foldr-half', sofar = () => ({ who: $('bWho').value, tel: $('bTel').value, due: $('bDue').value, pay: $('bPay').value, items: typed() }), begun = o => !!(o.who || o.tel || o.items.length);
+function keep() {
+  const some = begun(sofar()); $('bClear').hidden = !!ord || !some; if (ord) return;
+  $('bGo').querySelector('small').textContent = some ? 'Not finished. Tap to go on' : 'A customer brought clothes';
+  try { if (some) localStorage.setItem(HALF, JSON.stringify({ key: orderKey, ...sofar() })); else localStorage.removeItem(HALF); } catch (e) { console.error(e); }
+}
+function bringBack() {
+  try {
+    const o = JSON.parse(localStorage.getItem(HALF));
+    // an order that was saved just before the app closed has the same key, and must not come back
+    if (o && !S.bills.some(b => b.key == o.key)) { fillOrder({ ...o, due: o.due < today() ? add(today(), 2) : o.due }); orderKey = o.key; keep(); return; }
+  } catch (e) { console.error(e); }
+  fillOrder(blank());
+}
+on('bClear', () => { const was = sofar(); fillOrder(blank()); say('Order cleared.', 'Undo', () => fillOrder(was)); });
 // puts an order, or an empty one, in the boxes
 const blank = () => ({ who: '', tel: '', due: add(today(), 2), pay: '', items: [] });
 function fillOrder(o) {
@@ -290,7 +308,7 @@ function fillOrder(o) {
 // changing a saved order uses the same boxes; a new order that was half typed comes back afterwards
 let ord = null, draft;
 function editOrder(b) {
-  if (!ord) draft = { who: $('bWho').value, tel: $('bTel').value, due: $('bDue').value, pay: $('bPay').value, items: typed() };
+  if (!ord) draft = sofar();
   if (b) ord = { no: b.no, due: b.due }; else ord = null;
   $('bPay').parentNode.hidden = !!b;
   fillOrder(b ? { ...b, pay: '', items: b.items.map(x => { const [g, s] = x.s.split(', '); return { g, v: SERVICES.find(v => v.toLowerCase() == s), q: String(x.u ? x.q / 1000 : x.q), p: short(x.p) }; }) } : draft);
@@ -423,6 +441,7 @@ on('bTel', e => {
 }, 'input');
 on('bTel', e => mark(e.target, telBad(e.target.value)), 'change');
 for (const f of ['bForm', 'form']) on(f, e => { if (e.target.matches('input')) mark(e.target, ''); }, 'input');
+let readyAt = 0;
 on('bills', async e => {
   const b = e.target.closest('button,a') || e.target, t = b.dataset, x = S.bills.find(x => x.no == (t.n ?? $('bill').dataset.no));
   if (t.g) tap(t.g, 'less' in t ? -1 : 1);
@@ -437,9 +456,14 @@ on('bills', async e => {
   if (t.t) { tab = t.t; shown = null; if (tab == 'collected') cur = today(); drawBills(); }
   if ('v' in t && await send(b, 'POST', `/orders/${x.no}/void`, { void: !x.void }) === true) { shown = x.no; drawBills(); }
   if ('m' in t) call('POST', `/orders/${x.no}/told`, {}, true).then(s => { shown = x.no; take(s); drawBills(); if (t.n) toBill(); }, () => {});
-  if (t.s && await send(b, 'POST', `/orders/${x.no}/step`, { from: x.st, to: t.s, pay: t.p }) === true) {
+  // Ready in the list stays in the list. The next order moves up under the finger, so a double tap must not mark that one too
+  if (t.s && t.n) {
+    if (Date.now() - readyAt < 700 || await send(b, 'POST', `/orders/${x.no}/step`, { from: x.st, to: t.s }) !== true) return;
+    readyAt = Date.now(); drawBills(); $('bList').querySelector('.rdy,.no')?.focus({ preventScroll: true });
+    say(`Order ${x.no}, ${x.who}, is ready.`, 'Undo', async () => { if (await send(null, 'POST', `/orders/${x.no}/step`, { from: 'ready', to: 'back' }) === true) drawBills(); });
+  } else if (t.s && await send(b, 'POST', `/orders/${x.no}/step`, { from: x.st, to: t.s, pay: t.p }) === true) {
     const y = S.bills.find(y => y.no == x.no); tab = y.st; if (y.done) cur = y.done; shown = y.no;
-    drawBills(); $('bill').querySelector('.act button,.act a').focus(); if (t.n) toBill();
+    drawBills(); $('bill').querySelector('.act button,.act a').focus();
   }
   if ('c' in t) (window.Phone ? Promise.resolve(Phone.copy(billText(x))) : navigator.clipboard.writeText(link(x) || billText(x))).then(() => b.textContent = 'Copied', () => b.textContent = 'Copy was blocked');
 });

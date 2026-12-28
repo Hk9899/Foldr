@@ -19,6 +19,7 @@ There is no way yet to move records from the first to the second.
 - **Back up:** in Settings, "Save backup" makes a file. Keep it outside the phone. "Bring back a backup" reads it, on this phone or a new one.
 - **Automatic backup (Android app):** "Turn on automatic backup" asks for a folder once. After that the app saves `foldr-auto-<day>-<mark>.txt` there when it is opened or left and something changed, and keeps the last 7 days. These files stay when the app is removed, but not when the phone is lost.
 - Removing the app, or clearing its data, erases the records. Only a backup brings them back.
+- **Half-typed order:** a new order that is not saved yet stays in the phone when the app closes. "New order" opens it again; "Clear and start again" empties it. It is not in a backup.
 - **PDF:** Reports, "Save as PDF" makes a file with the week's or month's totals, all orders and all spending.
 - **Lock:** in Settings, "Lock Foldr" makes the app ask for the phone's own fingerprint or PIN when it is opened, and after one minute away. It needs a screen lock on the phone. Foldr has no password of its own that could be forgotten.
 - **Something not working:** in Settings, "Send a report on WhatsApp" opens a message with the version, the phone and the last faults. No customer or amount is in it. The app itself sends nothing anywhere.

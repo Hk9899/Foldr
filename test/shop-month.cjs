@@ -126,9 +126,34 @@ test('the list is the day\'s work, and a report line opens', async () => {
   const heads = () => p.locator('#bList h2').allInnerTexts(); A.deepEqual(await heads(), ['For today', 'For Tue 29 Dec']); await wake(p, '2026-12-28'); A.deepEqual(await heads(), ['Late', 'For tomorrow']);
   // Android's back button closes the open order, and Ready in the list is for its own order
   A.equal(await p.evaluate(() => goBack()), true); await p.waitForSelector('#bill', { state: 'hidden' });
-  await p.click(`#bList .rdy[data-n="${a}"]`); await has(p, '#hT', `Order ${a}`); await has(p, '#bill', 'Ready to collect'); A.deepEqual(await heads(), ['Tell these customers']); await p.click('#bill [data-p=UPI]'); await has(p, '#bDayT', 'UPI ₹10'); await p.click('#hm'); await p.waitForSelector('#bill', { state: 'hidden' });
+  await p.click(`#bList .rdy[data-n="${a}"]`); await has(p, '#msg', `Order ${a}, Meena, is ready`); await has(p, '#hT', 'Clothes to do'); A.equal(await p.locator('#bList .ticket').count(), 1);
+  // Undo, then a double tap: the next order moves up under the finger and must not be marked too
+  await p.click('#msg button'); await p.waitForFunction(() => document.querySelectorAll('#bList .ticket').length == 2); await p.clock.runFor(1000); await p.locator(`#bList .rdy[data-n="${a}"]`).dblclick(); await has(p, '#msg', 'is ready'); await p.waitForTimeout(200); A.equal(await p.locator('#bList .ticket').count(), 1); await tab(p, 'ready'); A.deepEqual(await heads(), ['Tell these customers']); await p.click(`[data-o="${a}"]`); await p.click('#bill [data-p=UPI]'); await has(p, '#bDayT', 'UPI ₹10'); await p.click('#hm'); await p.waitForSelector('#bill', { state: 'hidden' });
   await nav(p, 'reports'); await has(p, '#rSays', 'Mon 28 Dec, ₹10'); await p.click('#cols [data-d="2026-12-27"]'); await has(p, '#rSays', 'Sun 27 Dec, ₹0'); A(await p.isHidden('#cust')); await p.locator('[data-fold]').nth(1).click(); await p.click('#cust .day'); A(await p.locator('#cust td').nth(3).isVisible());
   await wake(p, '2026-12-28', 12); A(await p.locator('#cust td').nth(3).isVisible(), 'an open line stays open'); await p.emulateMedia({ media: 'print' }); await p.setViewportSize({ width: 718, height: 1000 }); A(await p.locator('#rows').isVisible() && await p.locator('#cust .day').isVisible(), 'closed parts are in the PDF');
+});
+test('five orders are ready with five taps', async () => {
+  const p = await phone('2026-12-27'); for (let i = 0; i < 5; i++) await order(p, { who: 'Meena', items: [{ g: 'Shirt', v: 'Iron', q: '1', p: '10' }] });
+  await nav(p, 'bills'); if (out) await p.screenshot({ path: out + '/list.png' });
+  for (let i = 5; i--;) { await p.locator('#bList .rdy').first().click(); await p.waitForFunction(n => document.querySelectorAll('#bList .ticket').length == n, i); if (out && i == 3) await p.screenshot({ path: out + '/ready.png' }); await p.clock.runFor(1000); }
+  await tab(p, 'ready'); A.equal(await p.locator('#bList .ticket').count(), 5);
+});
+test('a half-typed order comes back after the phone closes the app', async () => {
+  const p = await phone('2026-12-27'), small = () => p.innerText('#bGo small'), again = async () => { await p.reload(); await p.waitForFunction(() => !document.querySelector('header').hidden); await home(p); };
+  A.equal(await small(), 'A customer brought clothes'); await p.click('#bGo'); A(await p.isHidden('#bClear')); await clothes(p, [{ g: 'Shirt', v: 'Wash', q: '3', p: '10' }, { g: 'Clothes by kg', v: 'Iron', q: '2.5', p: '40' }]); await p.click('#bSave'); await p.fill('#bTel', '98765'); await p.fill('#bWho', 'Meena'); await p.click('#bPay+.pick [data-k=UPI]');
+  await p.clock.setSystemTime(at('2026-12-31')); await again(); A.equal(await small(), 'Not finished. Tap to go on'); if (out) await p.screenshot({ path: out + '/home.png' });
+  await p.click('#bGo'); await has(p, '#bSum', '3 Shirt, wash; 2.5 kg clothes, iron'); if (out) await p.screenshot({ path: out + '/half.png' });
+  await p.click('#bClear'); A.equal(await p.innerText('#bSum'), ''); await p.click('#msg button'); await has(p, '#bSum', '3 Shirt');
+  await p.click('#bSave'); await p.click('#bSave'); A.deepEqual([await p.inputValue('#bWho'), await p.inputValue('#bTel'), await p.inputValue('#bPay'), await p.inputValue('#bDue')], ['Meena', '98765', 'UPI', '2027-01-02']); await p.fill('#bTel', '');
+  // the app closes after the order was saved, but before the boxes were emptied
+  const half = await p.evaluate(() => localStorage.getItem('foldr-half')); await p.click('#bSave'); await has(p, '#bill', 'Meena'); A.equal(await p.evaluate(() => localStorage.getItem('foldr-half')), null);
+  for (const x of [half, '{', '{}']) { await p.evaluate(x => localStorage.setItem('foldr-half', x), x); await again(); A.equal(await small(), 'A customer brought clothes'); }
+  A(errs.splice(0).length, 'the damaged one was reported');
+});
+test('cash of a day that nobody counted is in the box the next morning', async () => {
+  const p = await phone('2026-12-27'); await nav(p, 'daily'); await p.fill('#count', '1000'); await has(p, '#dSaved', 'Saved.');
+  await wake(p, '2026-12-28'); await order(p, { who: 'Meena', items: [{ g: 'Shirt', v: 'Iron', q: '1', p: '500' }], pay: 'Cash' });
+  await wake(p, '2026-12-29'); await nav(p, 'daily'); A.equal(await p.inputValue('#open'), '1500'); await has(p, '#dHint', 'the cash since then'); await p.fill('#count', '1500'); await has(p, '#dRes', 'All correct'); if (out) await p.screenshot({ path: out + '/cash.png' });
 });
 test('Home is one tap from every job, and Back goes one step', async () => {
   const p = await phone('2026-12-27'); for (const h of ['bills', 'daily', 'spending', 'reports', 'settings']) { await nav(p, h); A.equal(await p.innerText('#hm'), 'Home'); await p.click('#hm'); await p.waitForSelector('#home:visible'); }
