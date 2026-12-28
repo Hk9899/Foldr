@@ -10,7 +10,7 @@ const Q = '.item label:nth-of-type(1) input', P = '.item label:nth-of-type(2) in
   const phone = async (o = {}) => { const c = await b.newContext({ ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, ...o }), p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() == 'error' && errs.push(m.text())); await p.addInitScript(() => { navigator.canShare = undefined; }); await p.goto(U); return [p, c]; };
   const pic = (p, n) => out && p.screenshot({ path: `${out}/${n}.png` });
   const has = (p, s, t) => p.waitForFunction(([s, t]) => document.querySelector(s)?.innerText.includes(t), [s, t]);
-  const home = async p => { while (await p.isVisible('#hm')) { await p.click('#hm', { timeout: 500 }).catch(() => {}); await p.waitForTimeout(30); } await p.click('nav a[href="#bills"]'); await p.waitForSelector('#bNew:visible'); }, nav = async (p, h) => { await home(p); await p.click(h == 'settings' ? '#gear' : `nav a[href="#${h}"]`); await p.waitForSelector(`#${h}:visible`); };
+  const home = async p => { while (await p.isVisible('#hm')) { await p.click('#hm', { timeout: 500 }).catch(() => {}); await p.waitForTimeout(30); } await p.click('#bTabs [data-t=received]'); await p.waitForSelector('#bNew:visible'); }, nav = async (p, h) => { await home(p); if (h == 'settings') await p.click('#gear'); else if (h != 'bills') { await p.click('nav a[href="#daily"]'); if (h != 'daily') await p.locator(`#mRows a[href="#${h}"]`).first().click(); } await p.waitForSelector(`#${h}:visible`); };
   const fill = async (p, who, q, price) => { await home(p); await p.click('#bNew'); await p.click('.pc[data-g=Shirt]'); await p.click('#bSave'); await p.fill(Q, q); await p.fill(P, price); await p.click('#bSave'); await p.fill('#bWho', who); };
   const order = async (p, who, q, price) => { await fill(p, who, q, price); await p.click('#bSave'); await has(p, '#bill', who); };
   const backup = async p => { const [d] = await Promise.all([p.waitForEvent('download'), nav(p, 'settings').then(() => p.click('#safeSave'))]); A(/^foldr-backup-\d{4}-\d\d-\d\d\.txt$/.test(d.suggestedFilename())); return d.path(); };
@@ -28,7 +28,7 @@ const Q = '.item label:nth-of-type(1) input', P = '.item label:nth-of-type(2) in
     // closed, no internet, opened again: everything is there and still saves
     await p.waitForFunction(() => navigator.serviceWorker.controller); await p.close(); down = true;
     let q = await c.newPage(); q.setDefaultTimeout(6000); q.on('pageerror', e => errs.push(e.message)); await q.addInitScript(() => { navigator.canShare = undefined; });
-    await q.goto(U); await has(q, '#bFigs', '₹80'); await has(q, '#msg', 'Save a backup'); await pic(q, '1-orders'); await q.click('#msg button'); await q.waitForSelector('#settings:visible');
+    await q.goto(U); await nav(q, 'daily'); await has(q, '#mRows', '₹80'); await has(q, '#msg', 'Save a backup'); await pic(q, '1-orders'); await q.click('#msg button'); await q.waitForSelector('#settings:visible');
     await order(q, 'Offline', '1', '50'); await q.evaluate(() => document.fonts.ready); down = false;
     // a full phone says so, and keeps what was typed
     await q.evaluate(() => { const f = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function () { IDBObjectStore.prototype.put = f; throw new DOMException('full', 'QuotaExceededError'); }; });
@@ -38,7 +38,7 @@ const Q = '.item label:nth-of-type(1) input', P = '.item label:nth-of-type(2) in
     const [n] = await phone(); await n.waitForSelector('#bNew:visible'); await order(n, 'New phone', '1', '5');
     await n.setInputFiles('#safeFile', { name: 'x.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await has(n, '#safeSaid', 'not a Foldr backup');
     await n.setInputFiles('#safeFile', file); await has(n, '#safeText', '4 orders'); await nav(n, 'settings'); await n.locator('#safeYes').scrollIntoViewIfNeeded(); await pic(n, '3-bring-back');
-    await Promise.all([n.waitForEvent('load'), nav(n, 'settings').then(() => n.click('#safeYes'))]); await has(n, '#bList', 'Full'); await home(n); await has(n, '#bFigs', '₹80');
+    await Promise.all([n.waitForEvent('load'), nav(n, 'settings').then(() => n.click('#safeYes'))]); await has(n, '#bList', 'Full'); await nav(n, 'daily'); await has(n, '#mRows', '₹80');
     await Promise.all([n.waitForEvent('load'), nav(n, 'settings').then(() => n.click('#safeUndo'))]); await has(n, '#bList', 'New phone'); A(!(await n.innerText('#bList')).includes('Meena'));
     await Promise.all([n.waitForEvent('load'), nav(n, 'settings').then(() => n.click('#safeUndo'))]); await has(n, '#bList', 'Meena');
     // a new version arrives by itself, and records stay

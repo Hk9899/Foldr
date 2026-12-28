@@ -13,7 +13,7 @@ const env = { ...process.env, PORT, APP_URL: U, BETTER_AUTH_SECRET: 'x'.repeat(4
   };
   const login = async p => { await p.goto(U); await p.fill('#lMail', 'owner@example.com'); await p.fill('#lPass', 'washandiron1'); await p.click('#login button'); await p.waitForSelector('#bNew:visible'); };
   const has = (p, s, t) => p.waitForFunction(([s, t]) => document.querySelector(s)?.innerText.includes(t), [s, t]);
-  const home = async p => { while (await p.isVisible('#hm')) { await p.click('#hm', { timeout: 500 }).catch(() => {}); await p.waitForTimeout(30); } await p.click('nav a[href="#bills"]'); await p.waitForSelector('#bNew:visible'); }, nav = async (p, h) => { await home(p); await p.click(h == 'settings' ? '#gear' : `nav a[href="#${h}"]`); await p.waitForSelector(`#${h}:visible`); };
+  const home = async p => { while (await p.isVisible('#hm')) { await p.click('#hm', { timeout: 500 }).catch(() => {}); await p.waitForTimeout(30); } await p.click('#bTabs [data-t=received]'); await p.waitForSelector('#bNew:visible'); }, nav = async (p, h) => { await home(p); if (h == 'settings') await p.click('#gear'); else if (h != 'bills') { await p.click('nav a[href="#daily"]'); if (h != 'daily') await p.locator(`#mRows a[href="#${h}"]`).first().click(); } await p.waitForSelector(`#${h}:visible`); };
   const Q = '.item label:nth-of-type(1) input', P = '.item label:nth-of-type(2) input';
   const pic = async (p, n) => out && p.screenshot({ path: `${out}/${n}.png` });
   try {
@@ -21,7 +21,7 @@ const env = { ...process.env, PORT, APP_URL: U, BETTER_AUTH_SECRET: 'x'.repeat(4
     await p.goto(U); await p.waitForSelector('#login:visible'); await pic(p, '1-login');
     await p.fill('#lMail', 'owner@example.com'); await p.fill('#lPass', 'nope'); await p.click('#login button'); await has(p, '#lErr', 'not right');
     await login(p);
-    await nav(p, 'bills'); A((await p.innerText('#bList')).includes('No orders to iron')); await pic(p, '2-orders'); await home(p); await p.click('#bNew');
+    await nav(p, 'bills'); A((await p.innerText('#bList')).includes('No orders to do')); await pic(p, '2-orders'); await home(p); await p.click('#bNew');
     // the pictures, the plus and minus, the weight, and the total on the button
     await p.click('.pc[data-g="Clothes by kg"]'); await p.click('#bKind+.pick [data-k=Wash]'); await p.click('.pc[data-g=Saree]'); await p.click('.pc[data-g=Saree]'); await p.click('#bSave'); A.deepEqual(await p.locator('.item h3').allInnerTexts(), ['Clothes by kg, iron', 'Saree, wash']); A.equal(await p.locator(P).last().inputValue(), '', 'no example price');
     await p.click('#bSave'); A.equal(await p.locator('#bForm [aria-invalid=true]').count(), 3); A((await p.innerText('#bErr')).includes('3 boxes')); A.equal(await p.locator('.more:visible').count(), 1);
@@ -40,9 +40,9 @@ const env = { ...process.env, PORT, APP_URL: U, BETTER_AUTH_SECRET: 'x'.repeat(4
     await p.click('#bSave'); await has(p, '#msg', 'No internet'); await p.click('#bSave'); await has(p, '#hT', 'Order 2');
     await p.click('#hm'); await has(p, '#bTabs', 'To do 2'); await p.click('[data-o="1"]'); await has(p, '#bill', 'Meena & <b>'); await pic(p, '3-order');
     // a second phone sees the change
-    const [p2] = await phone(); await login(p2); A.equal(await p2.innerText('#bTabs b'), '2');
+    const [p2] = await phone(); await login(p2); A.equal(await p2.locator('#bTabs b').first().innerText(), '2');
     await p.click('[data-s=ready]'); await has(p, '#bill', 'Tell customer');
-    let h = await p.getAttribute('#bill a.main', 'href'); A(h.startsWith('https://wa.me/919876543210?') && decodeURIComponent(h).includes('Order no. 1') && decodeURIComponent(h).includes('₹60'));
+    let h = await p.getAttribute('#bill a[data-m]', 'href'); A(h.startsWith('https://wa.me/919876543210?') && decodeURIComponent(h).includes('Order no. 1') && decodeURIComponent(h).includes('₹60'));
     await p2.click('[data-o="1"]'); await p2.click('[data-s=ready]'); await has(p2, '#msg', 'another phone'); await has(p2, '#bill', 'Tell customer');
     await p.click('[data-p=Cash]'); await has(p, '#bill', 'Paid by Cash'); await has(p, '#bDayT', 'cash ₹60');
     h = decodeURIComponent(await p.getAttribute('#bill .act a', 'href')); const link = h.match(/http\S+\/b\/\S+/)[0];
@@ -56,7 +56,7 @@ const env = { ...process.env, PORT, APP_URL: U, BETTER_AUTH_SECRET: 'x'.repeat(4
     await nav(p, 'daily'); await p.fill('#open', '1000'); await p.fill('#count', '1025'); await has(p, '#tag', '₹10 missing'); await has(p, '#dSaved', 'Saved.'); await p.fill('#count', '1035'); await nav(p, 'reports'); await p.waitForTimeout(900);
     await p.reload(); await has(p, '#sum', 'Cash missing or extra'); await nav(p, 'daily'); A.equal(await p.inputValue('#count'), '1035'); await has(p, '#tag', 'All correct'); await pic(p, '4-daily-cash');
     await p.fill('#count', 'abc'); A(await p.isVisible('#dErr')); await p.fill('#count', '1035'); await has(p, '#dSaved', 'Saved.');
-    await nav(p, 'settings'); await p.click('#dTog'); await p.waitForSelector('#nDaily', { state: 'hidden' }); await nav(p, 'settings'); await p.click('#dTog'); await p.waitForSelector('#nDaily:visible');
+    await nav(p, 'settings'); await p.click('#dTog'); await p.waitForSelector('#dTog[aria-checked=false]'); await nav(p, 'daily'); A(await p.isHidden('#tag')); await pic(p, '4-no-cash-box'); await nav(p, 'settings'); await p.click('#dTog'); await p.waitForSelector('#dTog[aria-checked=true]'); await nav(p, 'daily'); A(await p.isVisible('#tag'));
     // reports, older months, and the file
     await nav(p, 'reports'); const f = await p.innerText('#figs'); A(f.includes('₹60') && f.includes('₹25') && f.includes('₹35'), f); await pic(p, '6-reports');
     const [d] = await Promise.all([p.waitForEvent('download'), p.click('#rCsv')]); const csv = require('fs').readFileSync(await d.path(), 'utf8'); A(csv.includes('"Total","60.00","0.00","25.00","35.00","0.00"') && csv.includes('"Meena & <b>","1","60.00"'), csv);
@@ -65,7 +65,7 @@ const env = { ...process.env, PORT, APP_URL: U, BETTER_AUTH_SECRET: 'x'.repeat(4
     await fill(p, 'Half typed', '1');
     let v = 'new'; const fake = async r => { const x = await r.fetch(), j = await x.json(); await r.fulfill({ response: x, json: { ...j, version: v } }); };
     await p.route('**/api/state*', fake); await p.evaluate(() => dispatchEvent(new Event('online'))); await has(p, '#msg', 'new version'); A.equal(await p.inputValue('#bWho'), 'Half typed'); await pic(p, '10-new-version');
-    await Promise.all([p.waitForNavigation(), p.click('#msg button')]); await p.waitForSelector('nav:visible'); await home(p); await p.click('#bNew'); await has(p, '#bSum', '1 Shirt'); await p.click('#bClear'); v = 'newer';
+    await Promise.all([p.waitForNavigation(), p.click('#msg button')]); await p.waitForSelector('nav:visible'); await home(p); await p.click('#bNew'); await has(p, '#bSum', '1 shirt'); await p.click('#bClear'); v = 'newer';
     await Promise.all([p.waitForNavigation(), p.evaluate(() => dispatchEvent(new Event('online')))]); await p.waitForSelector('nav:visible');
     // every screen fits small and large phones, and computers
     for (const w of [320, 390, 1280]) for (const h of ['new', 'bills', 'daily', 'spending', 'reports', 'settings']) {

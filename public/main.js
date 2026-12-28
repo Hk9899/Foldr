@@ -1,4 +1,5 @@
 import { add, addM, amount, backOn, billTable, billText, checkOrder, checkSpend, day, esc, find, fmt, isKg, ITEMS, label, lastTyped, money, nice, paid, parse, plain, qty, range, readyText, report, SERVICES, short, signed, sum, telBad, todayIn, total, wa, WHO } from './rules.js';
+import { clothesLine } from './line.js';
 
 const $ = i => document.getElementById(i), on = (i, f, e = 'click') => $(i).addEventListener(e, f);
 const SCREENS = ['bills', 'daily', 'spending', 'reports', 'settings'], F = ['open', 'count'];
@@ -73,7 +74,7 @@ async function older(d) {
 const typing = () => busy || Object.keys(pend).length || [$('bWho'), $('bTel'), $('fAmt'), $('fWho'), $('fNote')].some(x => x.value) || $('items').children.length || F.includes(document.activeElement.id);
 function newVersion() { if (typing()) say('A new version of Foldr is ready.', 'Update now', () => location.reload()); else location.reload(); }
 
-function showLogin() { $('wait').hidden = true; $('login').hidden = false; for (const i of SCREENS) $(i).hidden = true; document.querySelector('header').hidden = document.querySelector('nav').hidden = true; }
+function showLogin() { $('wait').hidden = true; $('login').hidden = false; for (const i of SCREENS) $(i).hidden = true; document.body.dataset.v = 'login'; document.querySelector('header').hidden = document.querySelector('nav').hidden = true; }
 async function start() {
   try { take(await call('GET', '/state')); } catch (e) { if (e.net || e.status) { $('wait').textContent = e.message; say(e.message, 'Try again', start); } return; }
   $('wait').hidden = $('login').hidden = true; document.querySelector('header').hidden = false;
@@ -90,16 +91,18 @@ on('login', async e => {
 on('out', async () => { if (await flush() === false) return; try { await call('POST', '/auth/sign-out', {}); localStorage.removeItem(HALF); location.reload(); } catch (e) { say(e.message); } });
 
 // ---- showing the screens ----
-let cur, mon, at, mode = 'month', edit = null, gone = null, shown = null, tab = 'received';
-const shownScreen = () => { const h = location.hash.slice(1); return SCREENS.includes(h) && (h != 'daily' || S.daily) ? h : 'bills'; };
+let cur, mon, at, mode = 'month', edit = null, gone = null, shown = null, tab = 'received', finding = false;
+const shownScreen = () => { const h = location.hash.slice(1); return SCREENS.includes(h) ? h : 'bills'; };
 const formOpen = v => (v == 'bills' || v == 'spending') && !$(v).classList.contains('shut');
-// the top says where you are; the bar at the bottom goes to the four main screens, and an open order or form hides it
+// the top says where you are; the bar at the bottom goes to the three main screens. An open order, a form or a search hides it
 function bar() {
-  const v = shownScreen(), f = formOpen(v), one = v == 'bills' && !f && shown != null, back = f || one || v == 'settings';
-  $('hT').textContent = v == 'bills' ? f ? ord ? 'Change order ' + ord.no : 'New order' : one ? 'Order ' + shown : 'Foldr' : v == 'spending' && f ? edit ? 'Change spending' : 'Add spending' : { daily: 'Daily cash', spending: 'Spending', reports: 'Reports', settings: 'Settings' }[v];
-  $('hL').toggleAttribute('hidden', v != 'bills' || back); $('hm').hidden = !back; $('gear').hidden = back;
-  const nav = document.querySelector('nav'); nav.hidden = f || one; for (const a of nav.querySelectorAll('a')) a.hash == '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
-  document.body.dataset.v = v; document.body.classList.toggle('deep', f || one);
+  const v = shownScreen(), f = formOpen(v), one = v == 'bills' && !f && shown != null, look = v == 'bills' && finding, deep = f || one || look, back = deep || v != 'bills' && v != 'daily' || v == 'bills' && tab == 'collected';
+  const list = { received: S.bills.some(b => !b.void && b.st == 'received') ? 'Do this one now' : 'To do', ready: 'Give back', collected: 'Collected' }[tab];
+  $('hT').textContent = v == 'bills' ? f ? ord ? 'Change order ' + ord.no : 'New order' : one ? 'Order ' + shown : look ? 'Find an order' : list : v == 'spending' && f ? edit ? 'Change spending' : 'Add spending' : { daily: S.daily ? 'Cash box' : 'Money', spending: 'Spending', reports: 'Reports', settings: 'Settings' }[v];
+  $('hm').hidden = !back; $('gear').hidden = back; $('bLook').hidden = back || v != 'bills';
+  document.querySelector('nav').hidden = deep;
+  for (const a of $('bTabs').children) (v == 'bills' ? a.dataset.t == (tab == 'collected' ? 'ready' : tab) : v != 'settings' && !a.dataset.t) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  document.body.dataset.v = v; document.body.classList.toggle('deep', deep);
 }
 // the app stays open for days: what showed the old day moves to the new one, and a day picked by hand stays
 let now;
@@ -113,7 +116,6 @@ function newDay() {
 function draw() {
   newDay();
   $('dTog').setAttribute('aria-checked', S.daily);
-  $('nDaily').hidden = !S.daily;
   const v = shownScreen();
   for (const i of SCREENS) $(i).hidden = i != v;
   bar(); ({ bills: drawBills, daily: drawDaily, spending: drawSpend, reports: drawReport })[v]?.();
@@ -121,12 +123,20 @@ function draw() {
 function drawTag() {
   // a box cannot hold less than nothing, so one of the entries is wrong and "extra" would mislead
   const r = day(S, cur), d = r.diff, wrong = r.expected < 0;
-  $('dCash').textContent = money(r.cash + r.back); $('dBackL').hidden = !r.back; $('dBack').textContent = money(r.back); $('dOut').textContent = money(r.drawer); $('dShould').textContent = wrong ? 'Please check' : money(r.expected); $('dShould').className = wrong ? 'short' : '';
-  const [cls, big, tip] = wrong ? ['short', 'Please check', `You spent ${money(r.drawer)} cash, but the box had only ${money(r.open + r.cash)}. Is "Cash in the box this morning" right? Or was something paid from the bank or UPI? Then change it in Spending.`]
+  $('dCash').textContent = money(r.cash + r.back); $('dBackL').hidden = !r.back; $('dBack').textContent = money(r.back); $('dOut').textContent = money(r.drawer); $('dShould').textContent = wrong ? 'Please check' : money(r.expected); $('dSays').hidden = wrong;
+  const [cls, big, tip] = wrong ? ['short', 'Please check', `You spent ${money(r.drawer)} cash, but the box had only ${money(r.open + r.cash)}. Is "In the box this morning" right? Or was something paid from the bank or UPI? Then change it in Spending.`]
     : d == 0 ? ['', 'All correct', 'The cash in the box is right.'] : d < 0 ? ['short', money(-d) + ' missing', 'Did you spend cash and forget to add it here?'] : ['short', money(d) + ' extra', 'Did you forget to mark an order as paid in cash?'];
   $('dRes').hidden = d == null && !wrong; $('dRes').innerHTML = `<p class="big ${cls}">${big}</p><p>${tip}</p>`;
 }
+// this month in four lines, and the way to the spending and the reports
+function drawMonth() {
+  const t = today(), [a, b] = range('month', t); if (a < S.from) return older(a);
+  const r = report(S, a, b), cash = paid(S, t, 'Cash'), upi = paid(S, t, 'UPI');
+  $('mT').textContent = fmt(t, { month: 'long' });
+  $('mRows').innerHTML = [['reports', `Sales today<small>Cash ${money(cash)}, UPI ${money(upi)}</small>`, cash + upi], ['reports', 'Sales this month', r.sales], ['spending', 'Spending this month', r.spend], ['reports', 'Money left', r.left]].map(([h, k, v]) => `<a href="#${h}"><span>${k}</span><b class="${v < 0 ? 'neg' : ''}">${money(v)}</b>${ic('go')}</a>`).join('');
+}
 function drawDaily() {
+  $('tag').hidden = !S.daily; if (!S.daily) return drawMonth();
   const last = lastTyped(S, cur), from = last < cur ? last : cur;
   if (from < S.from) return older(from);
   $('dTitle').innerHTML = cur == today() ? `Today<small>${fmt(cur, { weekday: 'long', day: 'numeric', month: 'long' })}</small>` : `${fmt(cur, { weekday: 'long' })}<small>${fmt(cur, { day: 'numeric', month: 'long', year: 'numeric' })}</small>`;
@@ -135,7 +145,7 @@ function drawDaily() {
   for (const f of F) { $(f).value = short(r[f]); $(f).removeAttribute('aria-invalid'); }
   const l = S.spend.filter(x => x.date == cur && x.from == 'drawer');
   $('dSpent').innerHTML = l.map(x => `<li><span>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}${x.note ? '. ' + esc(x.note) : ''}</span><b>${money(x.amt)}</b></li>`).join('');
-  $('dErr').hidden = true; drawTag();
+  $('dErr').hidden = true; drawTag(); drawMonth();
 }
 function drawSpend() {
   if (mon < S.from) return older(mon);
@@ -176,7 +186,7 @@ function drawReport() {
   $('cust').innerHTML = r.customers.map(c => `${line('c', c.who)}<td>${c.n}<td>${money(c.Cash)}<td>${money(c.UPI)}<td>${money(c.Cash + c.UPI)}`).join('') || '<tr class="none"><td colspan="5">No sales in this period.';
   $('rBox').hidden = !S.daily;
   const td = (k, v, c = '') => `<td data-l="${k}" class="${c}">${v}`;
-  $('box').innerHTML = r.rows.filter(x => x.box).map(x => `${line('b', nice(x.d))}${td('In the morning', money(x.open))}${td('Customers paid', money(x.cash + x.back) + (x.back ? `<br>${money(x.back)} given back` : ''))}${td('Cash spent', money(x.drawer))}${td('Should be', x.expected < 0 ? '' : money(x.expected))}${td('Counted at night', x.count == null ? 'Not yet' : money(x.count))}${td('Result', boxSays(x), x.expected < 0 || x.diff ? 'neg' : x.diff == 0 ? 'right' : '')}</tr>`).join('') || '<tr class="none"><td colspan="7">Nothing in Daily cash in this period.';
+  $('box').innerHTML = r.rows.filter(x => x.box).map(x => `${line('b', nice(x.d))}${td('In the morning', money(x.open))}${td('Customers paid', money(x.cash + x.back) + (x.back ? `<br>${money(x.back)} given back` : ''))}${td('Cash spent', money(x.drawer))}${td('Should be', x.expected < 0 ? '' : money(x.expected))}${td('Counted at night', x.count == null ? 'Not yet' : money(x.count))}${td('Result', boxSays(x), x.expected < 0 || x.diff ? 'neg' : x.diff == 0 ? 'right' : '')}</tr>`).join('') || '<tr class="none"><td colspan="7">Nothing in the cash box in this period.';
   $('sum').innerHTML = [['Cash sales', money(r.cash)], ['UPI sales', money(r.upi)], ['Salaries, all employees', money(r.salary)], ...(S.daily ? [['Cash missing or extra', signed(r.diff)]] : [])].map(([k, v]) => `<dt>${k}<dd>${v}`).join('');
   const tr = (n, x, top = `<tr><td>${n}`) => `${top}<td>${money(x.cash)}<td>${money(x.upi)}<td>${money(x.spend)}<td class="${x.cash + x.upi < x.spend ? 'neg' : ''}">${money(x.cash + x.upi - x.spend)}</tr>`;
   $('rows').innerHTML = r.rows.map(x => tr('', x, line('d', nice(x.d)))).join(''); $('foot').innerHTML = tr('Total', r);
@@ -235,8 +245,9 @@ const typed = () => boxes().map(r => { const [g, v, q, p] = r.map(x => x.value);
 function tap(g, n) {
   const v = $('bKind').value, r = boxes().find(r => r[0].value == g && r[1].value == v), c = (parseInt(r?.[2].value) || 0) + n;
   if (!r) { if (n > 0) addItem(g, v, isKg(g) ? '' : '1'); } else if (n < 0 && (isKg(g) || c < 1)) r[0].parentNode.remove(); else if (!isKg(g)) { r[2].value = Math.min(9999, c); mark(r[2], ''); }
-  $('bErr').hidden = true; sumUp();
+  $('bErr').hidden = true; fresh = n > 0 ? PIC[g] : ''; sumUp(); fresh = '';
 }
+let fresh = '';
 function drawPics() {
   const box = $('bPics'), l = typed();
   // drawn once: new buttons under a finger would lose the tap
@@ -245,7 +256,8 @@ function drawPics() {
     const [a, less] = d.children, all = l.filter(x => x.g == a.dataset.g && x.v == $('bKind').value), x = all[0], em = a.lastElementChild;
     d.classList.toggle('on', !!x); em.hidden = less.hidden = !x; em.textContent = !x ? '' : isKg(x.g) ? x.q && !all[1] ? x.q + ' kg' : '✓' : sum(all, x => +x.q) || '?';
   }
-  $('bSum').textContent = l.map(x => `${isKg(x.g) ? x.q ? x.q + ' kg ' : '' : x.q + ' '}${label(isKg(x.g) && x.q ? 'clothes' : x.g, x.v)}`).join('; ');
+  const hung = JSON.stringify(l); if ($('bLine').dataset.l != hung) { $('bLine').dataset.l = hung; $('bLine').innerHTML = clothesLine(l.map(x => isKg(x.g) ? { k: 'kg', n: 1, text: x.q && x.q + ' kg' } : { k: PIC[x.g], n: Math.min(9999, parseInt(x.q) || 1) }), { rows: 2, fresh }); }
+  $('bSum').textContent = words(l.map(x => ({ g: x.g, s: x.v.toLowerCase(), n: x.q })));
 }
 // what the save button says: the total of the lines that are filled in
 function sumUp() {
@@ -260,7 +272,7 @@ const itemErr = err => boxes().flatMap((f, i) => [[f[2], err.items[i].q], [f[3],
 function toStep(n) {
   const err = checkOrder({ items: typed() }, today()).err, bad = err.items.some(x => x.q || x.p), none = n && err.none;
   step = none ? 0 : n > 1 && bad ? 1 : n;
-  document.querySelectorAll('#bForm .s').forEach((s, i) => s.hidden = i != step);
+  document.querySelectorAll('#bForm .s').forEach((s, i) => s.hidden = i != step); $('bLine').hidden = step > 0;
   for (const b of $('bSteps').children) { const i = +b.dataset.step; b.classList.toggle('was', i < step); i == step ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); }
   $('bErr').hidden = true; sumUp(); scrollTo(0, 0);
   if (none) { $('bErr').textContent = 'Tap the clothes first.'; $('bErr').hidden = false; }
@@ -312,26 +324,37 @@ function drawBills() {
   drawDays();
   if (tab == 'collected' && cur < S.from) return older(cur);
   const t = today(), live = S.bills.filter(b => !b.void), of = st => live.filter(b => b.st == st).sort((a, b) => a.due.localeCompare(b.due) || a.no - b.no), wait = of('received'), ready = of('ready').sort((a, b) => !!a.told - !!b.told);
-  const q = $('bFind').value.trim(), hits = q && find(S.bills, q), l = q ? hits.slice(0, 50) : tab == 'received' ? wait : tab == 'ready' ? ready : S.bills.filter(b => b.void ? b.voidOn == cur : b.done == cur).sort((a, b) => b.no - a.no);
-  $('bTabs').innerHTML = [['received', `To do <b>${wait.length}</b>`], ['ready', `Give back <b>${ready.length}</b>`], ['collected', 'Collected']].map(([k, v]) => `<button data-t="${k}" aria-pressed="${k == tab}">${v}</button>`).join('');
-  $('bFigs').hidden = !!q || tab == 'collected'; $('bFigs').innerHTML = `<span>${fmt(t, { weekday: 'short', day: 'numeric', month: 'long' })}</span>` + ['Cash', 'UPI'].map(k => `<span>${k} today <b>${money(paid(S, t, k))}</b></span>`).join('');
-  $('bTabs').hidden = !!q; $('bFound').hidden = !q; if (q) $('bFound').firstChild.textContent = !hits.length ? 'No order found.' : hits.length > 50 ? `${hits.length} orders found. The newest 50 are here.` : hits.length + (hits.length == 1 ? ' order found' : ' orders found');
-  $('bDay').hidden = tab != 'collected' || !!q; $('bNext').disabled = cur >= t;
+  const q = finding ? $('bFind').value.trim() : '', hits = q && find(S.bills, q), l = finding ? (hits || []).slice(0, 50) : tab == 'received' ? wait : tab == 'ready' ? ready : S.bills.filter(b => b.void ? b.voidOn == cur : b.done == cur).sort((a, b) => b.no - a.no);
+  $('bTabs').children[0].querySelector('b').textContent = wait.length; $('bTabs').children[1].querySelector('b').textContent = ready.length;
+  $('bFind').hidden = !finding; $('bFound').hidden = !q; if (q) $('bFound').firstChild.textContent = !hits.length ? 'No order found.' : hits.length > 50 ? `${hits.length} orders found. The newest 50 are here.` : hits.length + (hits.length == 1 ? ' order found' : ' orders found');
+  $('bDone').hidden = finding || tab != 'ready'; $('bDay').hidden = tab != 'collected' || finding; $('bNext').disabled = cur >= t;
   $('bDayT').textContent = (cur == t ? 'Today' : nice(cur)) + ': cash ' + money(paid(S, cur, 'Cash')) + ', UPI ' + money(paid(S, cur, 'UPI'));
-  const b = S.bills.find(x => x.no == shown); $('bill').hidden = !b; $('bills').classList.toggle('one', !!b); bar();
-  if (b) {
-    const gave = backOn(b), step = b.void ? 'Cancelled' + (gave ? `. ${money(total(b))} given back on ${nice(gave)}` : '') : b.st == 'received' ? 'Not ready yet. Promised for ' + nice(b.due) : b.st == 'ready' ? 'Ready to collect' : 'Collected on ' + nice(b.done);
-    const go = b.void ? '' : b.st == 'received' ? '<button class="main" data-s="ready">Clothes are ready</button>'
-      : b.st == 'ready' ? `<a class="main" data-m href="${esc(wa(b, readyText(b)))}" target="_blank" rel="noopener">${b.told ? 'Send ready message again' : 'Tell customer: clothes are ready'}</a>` + (b.told ? `<p>Message opened on ${nice(b.told)}.</p>` : '') + (b.pay ? '<button class="pay" data-s="collected">Collected</button>' : `<button class="pay" data-s="collected" data-p="Cash">${ic('cash')}Collected, paid cash</button><button class="pay" data-s="collected" data-p="UPI">${ic('upi')}Collected, paid UPI</button>`) : '';
-    const share = b.void ? '' : `<a href="${esc(wa(b, billText(b, link(b))))}" target="_blank" rel="noopener">Send bill on WhatsApp</a>`;
-    $('bill').innerHTML = `<div class="tag"><h2>${esc(b.who)}</h2><p>Received ${nice(b.date)}${b.tel ? '<br>' + esc(b.tel) : ''}</p>${b.void ? '' : `<ol class="steps">${['Received', 'Ready', 'Collected'].map((x, i) => `<li class="${i <= ['received', 'ready', 'collected'].indexOf(b.st) ? 'on' : ''}">${x}</li>`).join('')}</ol>`}${billTable(b)}<p style="margin:10px 0 0"><b>${step}</b><br>${b.pay ? 'Paid by ' + b.pay : 'Not paid yet'}</p></div><div class="row act">${go}${share}${b.void || b.pay ? '' : '<button data-ed>Edit order</button>'}${b.void ? gave && gave != today() ? '' : '<button data-v>Restore order</button>' : `<button data-more>More</button><div class="row rest" hidden><button data-c>${S.local ? 'Copy bill' : 'Copy bill link'}</button>${b.st == 'received' ? '' : '<button data-s="back">Go back one step</button>'}<button data-v>${b.pay ? `Cancel order and give ${money(total(b))} back` : 'Cancel order'}</button></div>`}</div>`;
-    $('bill').dataset.no = b.no;
-  }
-  // the list is the day's work: what is late or due first, and who still has to be told
-  const under = x => tab == 'ready' ? x.told ? 'Waiting for the customer' : 'Tell these customers' : x.due < t ? 'Late' : x.due == t ? 'For today' : x.due == add(t, 1) ? 'For tomorrow' : 'For ' + nice(x.due), heads = !q && tab != 'collected';
-  const look = x => x.void || x.st == 'collected' ? 'done' : x.st == 'ready' ? 'ok' : x.due < t ? 'late' : x.due == t ? 'now' : '';
+  const b = S.bills.find(x => x.no == shown); $('bill').hidden = !b; $('bills').classList.toggle('one', !!b); $('bills').classList.toggle('finding', finding); bar();
+  if (b) { $('bill').innerHTML = oneOrder(b); $('bill').dataset.no = b.no; }
+  // the first order to do hangs on the line; the ones after it stand below in the order of their days
+  const now = !finding && tab == 'received' ? l[0] : null; $('bNow').hidden = finding || tab != 'received'; if (!$('bNow').hidden) $('bNow').innerHTML = clothesLine(now ? hang(now) : []);
+  const under = x => tab == 'received' ? 'After this' : x.told ? 'Waiting for the customer' : 'Tell these customers', heads = !finding && tab != 'collected';
   const when = x => x.void ? 'Cancelled' : x.st == 'collected' ? 'Collected ' + fmt(x.done, { day: 'numeric', month: 'short', year: 'numeric' }) : x.st == 'ready' ? 'Ready' : x.due < t ? 'Late, ' + nice(x.due) : 'For ' + nice(x.due);
-  $('bList').innerHTML = l.map((x, i) => `${heads && (!i || under(l[i - 1]) != under(x)) ? `<li class="group${under(x) == 'Late' ? ' neg' : ''}"><h2>${under(x)}</h2></li>` : ''}<li class="ticket ${look(x)}"><button class="no" data-o="${x.no}" aria-label="Open order ${x.no}, ${esc(x.who)}">${x.no}</button><b class="${x.void ? 'void' : ''}">${esc(x.who)}</b><strong>${money(total(x))}</strong><span class="kit">${x.items.map(i => `<span>${ic(PIC[i.s.split(', ')[0]])}${qty(i)}</span>`).join('')}</span><small>${x.pay ? `<span class="right">Paid ${x.pay == 'Cash' ? 'cash' : x.pay}</span>` : 'Not paid'}${q ? '. ' + when(x) : look(x) == 'late' ? '. For ' + nice(x.due) : ''}</small>${x.void ? '' : x.st == 'received' ? `<button class="rdy" data-s="ready" data-n="${x.no}" aria-label="Order ${x.no}: clothes are ready">Ready</button>` : x.st == 'ready' && !x.told ? `<a class="rdy" data-m data-n="${x.no}" href="${esc(wa(x, readyText(x)))}" target="_blank" rel="noopener" aria-label="Tell ${esc(x.who)}: clothes are ready">Tell</a>` : ''}</li>`).join('') || (q ? '' : tab == 'received' ? none('other', 'No orders to iron now', 'Tap New order when a customer comes.') : tab == 'ready' ? none('shirt', 'Nothing is waiting', 'Clothes that are ready stand here until the customer comes.') : none('done', 'Nothing was collected on this day', 'Look at another day with the buttons above.'));
+  const due = x => x.due < t ? 'Late' : x.due == t ? 'Today' : x.due == add(t, 1) ? 'Tomorrow' : nice(x.due), todo = x => !finding && x.st == 'received' && !x.void;
+  $('bList').innerHTML = l.map((x, i) => `${heads && x != now && (i == (now ? 1 : 0) || under(l[i - 1]) != under(x)) ? `<li class="group"><h2>${under(x)}</h2></li>` : ''}<li class="ticket${x == now ? ' now' : ''}${todo(x) && x.due < t ? ' late' : ''}"><button class="no" data-o="${x.no}" aria-label="Open order ${x.no}, ${esc(x.who)}"><b class="${x.void ? 'void' : ''}">${esc(x.who)}</b><small>${finding ? when(x) + '. ' : ''}Order ${x.no}. ${kit(x)}${x == now && x.due < t ? '. Was for ' + nice(x.due) : ''}</small></button><span class="at">${todo(x) ? due(x) : `<b>${money(total(x))}</b>${x.void ? '' : x.pay ? '<span class="right">Paid</span>' : 'Not paid'}`}</span>${x == now ? `<button class="go rdy" data-s="ready" data-n="${x.no}" aria-label="Order ${x.no}: these are ready">These are ready</button>` : x.st == 'ready' && !x.void && !x.told ? `<a class="rdy" data-m data-n="${x.no}" href="${esc(wa(x, readyText(x)))}" target="_blank" rel="noopener" aria-label="Tell ${esc(x.who)}: clothes are ready">Tell on WhatsApp</a>` : ''}</li>`).join('') || (finding ? '' : tab == 'received' ? none('other', 'No orders to do now', 'Tap New order when a customer comes.') : tab == 'ready' ? none('shirt', 'Nothing is waiting', 'Clothes that are ready stand here until the customer comes.') : none('done', 'Nothing was collected on this day', 'Look at another day with the buttons above.'));
+}
+// an order in words, like "8 shirts, 1 saree, iron", and as pieces on the line
+const MANY = { Shirt: 'shirts', Pant: 'pants', Saree: 'sarees', Chudi: 'chudis', Other: 'other' };
+const kit = b => words(b.items.map(i => { const [g, s] = i.s.split(', '); return { g, s, n: i.u ? i.q / 1000 : i.q }; }));
+function words(list) {
+  const l = list.map(({ g, s, n }) => ({ s, t: isKg(g) ? n ? n + ' kg' : 'clothes by kg' : `${n} ${n == 1 ? g.toLowerCase() : MANY[g]}` })), same = l.every(x => x.s == l[0].s);
+  return !l.length ? '' : l.map(x => same ? x.t : x.t + ' ' + x.s).join(', ') + (same ? ', ' + l[0].s : '');
+}
+const hang = b => b.items.map(i => ({ k: PIC[i.s.split(', ')[0]], n: i.u ? 1 : i.q, text: i.u && qty(i) }));
+// one open order: what it is, what it costs, and the next thing to do
+function oneOrder(b) {
+  const gave = backOn(b), step = b.void ? 'Cancelled' + (gave ? `. ${money(total(b))} given back on ${nice(gave)}` : '') : b.st == 'received' ? 'Not ready yet. Promised for ' + nice(b.due) : b.st == 'ready' ? 'Ready to collect' : 'Collected on ' + nice(b.done);
+  const tell = `<a data-m href="${esc(wa(b, readyText(b)))}" target="_blank" rel="noopener">${b.told ? 'Tell again on WhatsApp' : 'Tell customer on WhatsApp'}</a>`;
+  const go = b.void || b.st == 'collected' ? '' : b.st == 'received' ? '<button class="main" data-s="ready">These are ready</button>'
+    : (b.pay ? '<button class="main" data-s="collected">Customer took the clothes</button>' : `<p><b>How did the customer pay?</b></p><button class="main half" data-s="collected" data-p="Cash" aria-label="Collected, paid cash">${ic('cash')}Cash</button><button class="main half" data-s="collected" data-p="UPI" aria-label="Collected, paid UPI">${ic('upi')}UPI</button>`) + tell + (b.told ? `<p>Message opened on ${nice(b.told)}.</p>` : '');
+  const share = b.void ? '' : `<a href="${esc(wa(b, billText(b, link(b))))}" target="_blank" rel="noopener">Send bill on WhatsApp</a>`;
+  const more = b.void ? gave && gave != today() ? '' : '<button data-v>Restore order</button>' : `<button data-more>More</button><div class="row rest" hidden><button data-c>${S.local ? 'Copy bill' : 'Copy bill link'}</button>${b.st == 'received' ? '' : '<button data-s="back">Go back one step</button>'}<button data-v>${b.pay ? `Cancel order and give ${money(total(b))} back` : 'Cancel order'}</button></div>`;
+  return `<div class="sky"><h2>${esc(b.who)}</h2><p>${step}</p>${clothesLine(hang(b))}</div><div class="sheet"><div class="tag">${billTable(b)}<p><b>${b.pay ? 'Paid by ' + b.pay : 'Not paid yet'}</b><br>Received ${nice(b.date)}${b.tel ? '. Phone ' + esc(b.tel) : ''}</p></div><div class="row act">${go}${share}${b.void || b.pay ? '' : '<button data-ed>Change</button>'}${more}</div></div>`;
 }
 
 // ---- Daily cash saves as you type ----
@@ -375,7 +398,7 @@ on('dTog', async () => { if (await send($('dTog'), 'PUT', '/daily', { on: !S.dai
 // a form opened from Daily cash goes back there
 let fromDaily = false;
 const shutSpend = () => { if (edit) form(); openForm('spending', false); if (fromDaily) location.hash = 'daily'; };
-on('dAdd', () => { form(); $('fCat').value = 'Petrol'; pick($('fCat')); whoField(); $('fDate').value = cur; $('fFrom').value = 'drawer'; pick($('fFrom')); fromDaily = true; location.hash = 'spending'; openForm('spending', true); });
+on('dAdd', () => { form(); $('fCat').value = 'Petrol'; pick($('fCat')); whoField(); if (S.daily) { $('fDate').value = cur; $('fFrom').value = 'drawer'; pick($('fFrom')); } fromDaily = true; location.hash = 'spending'; openForm('spending', true); });
 for (const i of ['fCat', 'fFrom']) on(i, () => mark($(i).nextElementSibling, ''), 'change');
 on('form', async e => {
   e.preventDefault();
@@ -395,8 +418,10 @@ on('spending', async e => {
 on('bPrev', () => { shown = null; cur = add(cur, -1); drawBills(); }); on('bNext', () => { shown = null; cur = add(cur, 1); drawBills(); });
 on('bNew', newOrder);
 on('hm', () => goBack());
-// Orders in the bar always opens the work to do, also when another list was open
-document.querySelector('nav a').addEventListener('click', () => { tab = 'received'; clearFind(); scrollTo(0, 0); });
+// To do and Give back are one screen with another list
+on('bTabs', e => { const t = e.target.closest('a')?.dataset.t; if (t) { tab = t; clearFind(); scrollTo(0, 0); } });
+on('bDone', () => { tab = 'collected'; cur = today(); drawBills(); scrollTo(0, 0); });
+on('bLook', () => { finding = true; drawBills(); $('bFind').focus(); });
 on('bAll', () => { clearFind(); scrollTo(0, 0); });
 // shortcut: with an online server the first search loads every order; search on the server if that gets slow
 on('bFind', () => { shown = null; if (!S.local && S.from > '2000-01-01') older('2000-01-01'); drawBills(); }, 'input');
@@ -412,12 +437,12 @@ on('bForm', async e => {
   const r = await (ord ? send($('bSave'), 'PUT', '/orders/' + ord.no, raw) : send($('bSave'), 'POST', '/orders', raw));
   if (r !== true) { if (r?.err) show(r.err); return; }
   if (ord) { shown = ord.no; return closeOrder(); }
-  listY = 0; shown = Math.max(...S.bills.map(b => b.no)); tab = 'received'; orderKey = uid(); $('bFind').value = '';
+  listY = 0; shown = Math.max(...S.bills.map(b => b.no)); tab = 'received'; orderKey = uid(); finding = false; $('bFind').value = '';
   fillOrder(blank()); openForm('bills', false); drawBills(); toBill();
 }, 'submit');
 // the box holds 10 numbers at most: an extra key does nothing, and a paste that is too long is refused, never cut short
 let telWas = '', known = '';
-const clearFind = () => { $('bFind').value = ''; shown = null; drawBills(); };
+const clearFind = () => { finding = false; $('bFind').value = ''; shown = null; drawBills(); };
 on('bTel', e => telWas = e.target.value, 'focus');
 on('bTel', e => { const el = e.target; if (e.inputType == 'insertText' && el.value.length >= 10 && el.selectionStart == el.selectionEnd) e.preventDefault(); }, 'beforeinput');
 on('bTel', e => {
@@ -445,7 +470,6 @@ on('bills', async e => {
   if (b.matches('.less,.more')) { const q = b.parentNode.querySelector('input'); q.value = Math.min(9999, Math.max(1, (parseInt(q.value) || 0) + (b.matches('.more') ? 1 : -1))); q.dispatchEvent(new Event('input', { bubbles: true })); }
   if ('ed' in t) { editOrder(x); openForm('bills', true); }
   if (t.o) { listY = scrollY; shown = +t.o; drawBills(); toBill(); }
-  if (t.t) { tab = t.t; shown = null; if (tab == 'collected') cur = today(); drawBills(); }
   if ('v' in t && await send(b, 'POST', `/orders/${x.no}/void`, { void: !x.void }) === true) { shown = x.no; drawBills(); }
   if ('m' in t) call('POST', `/orders/${x.no}/told`, {}, true).then(s => { shown = x.no; take(s); drawBills(); if (t.n) toBill(); }, () => {});
   // Ready in the list stays in the list. The next order moves up under the finger, so a double tap must not mark that one too
@@ -454,12 +478,12 @@ on('bills', async e => {
     readyAt = Date.now(); drawBills(); $('bList').querySelector('.rdy,.no')?.focus({ preventScroll: true });
     say(`Order ${x.no}, ${x.who}, is ready.`, 'Undo', async () => { if (await send(null, 'POST', `/orders/${x.no}/step`, { from: 'ready', to: 'back' }) === true) drawBills(); });
   } else if (t.s && await send(b, 'POST', `/orders/${x.no}/step`, { from: x.st, to: t.s, pay: t.p }) === true) {
-    const y = S.bills.find(y => y.no == x.no); tab = y.st; if (y.done) cur = y.done; shown = y.no;
-    drawBills(); $('bill').querySelector('.act button,.act a').focus();
+    const y = S.bills.find(y => y.no == x.no); tab = y.st == 'collected' ? 'ready' : y.st; if (y.done) cur = y.done; shown = y.no;
+    drawBills(); $('bill').querySelector('.act button,.act a').focus({ preventScroll: true }); toBill();
   }
   if ('c' in t) (window.Phone ? Promise.resolve(Phone.copy(billText(x))) : navigator.clipboard.writeText(link(x) || billText(x))).then(() => b.textContent = 'Copied', () => b.textContent = 'Copy was blocked');
 });
-addEventListener('hashchange', () => { if (shownScreen() != 'spending') fromDaily = false; $('bFind').value = ''; shown = null; if (S) { draw(); scrollTo(0, 0); } });
+addEventListener('hashchange', () => { if (shownScreen() != 'spending') fromDaily = false; finding = false; $('bFind').value = ''; shown = null; if (S) { draw(); scrollTo(0, 0); } });
 // other phones' orders, and new versions, show up when this phone is opened again, and every minute while open
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (F.includes(document.activeElement.id)) document.activeElement.blur(); if (Object.keys(pend).length) flush(); } else refresh(); });
 // one step back, for the button at the top and Android's own; what is typed stays. On the first list Android closes the app
@@ -467,9 +491,10 @@ window.goBack = () => {
   const v = shownScreen();
   if (formOpen(v)) { if (v == 'spending') shutSpend(); else if (step) toStep(step - 1); else closeOrder(); }
   else if (v == 'bills' && shown != null) shutBill();
-  else if (v == 'bills' && $('bFind').value) clearFind();
+  else if (v == 'bills' && finding) clearFind();
+  else if (v == 'spending' || v == 'reports') location.hash = 'daily';
   else if (v != 'bills') location.hash = 'bills';
-  else if (tab != 'received') { tab = 'received'; drawBills(); }
+  else if (tab != 'received') { tab = tab == 'collected' ? 'ready' : 'received'; drawBills(); }
   else return false;
   return true;
 };
