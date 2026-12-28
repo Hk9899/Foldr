@@ -44,4 +44,6 @@ GitHub runs all of these and builds the app on every push (`.github/workflows/te
 - `TEST_DATABASE_URL=postgres://... npm test` with an empty database.
 - `DATABASE_URL=postgres://... node test/phone.cjs` with an empty database and Playwright. It uses the app in a phone-size browser.
 
+`DESIGN.md` says how the screens and the logo are made.
+
 `public/rules.js` holds the money sums and entry checks. The phone and the server both use it. `phone/shop.js` does the server's work inside the phone.

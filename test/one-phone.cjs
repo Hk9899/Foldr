@@ -10,12 +10,12 @@ const Q = '.item label:nth-of-type(1) input', P = '.item label:nth-of-type(2) in
   const phone = async (o = {}) => { const c = await b.newContext({ ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, ...o }), p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() == 'error' && errs.push(m.text())); await p.addInitScript(() => { navigator.canShare = undefined; }); await p.goto(U); return [p, c]; };
   const pic = (p, n) => out && p.screenshot({ path: `${out}/${n}.png` });
   const has = (p, s, t) => p.waitForFunction(([s, t]) => document.querySelector(s)?.innerText.includes(t), [s, t]);
-  const home = async p => { while (await p.isVisible('#hm')) { await p.click('#hm'); await p.waitForTimeout(30); } }, nav = async (p, h) => { await home(p); await p.click(h == 'settings' ? '#gear' : h == 'bills' ? '#hDo' : `#home a[href="#${h}"]`); await p.waitForSelector(`#${h}:visible`); };
-  const fill = async (p, who, q, price) => { await home(p); await p.click('#bGo'); await p.click('.pc[data-g=Shirt]'); await p.click('#bSave'); await p.fill(Q, q); await p.fill(P, price); await p.click('#bSave'); await p.fill('#bWho', who); };
+  const home = async p => { while (await p.isVisible('#hm')) { await p.click('#hm', { timeout: 500 }).catch(() => {}); await p.waitForTimeout(30); } await p.click('nav a[href="#bills"]'); await p.waitForSelector('#bNew:visible'); }, nav = async (p, h) => { await home(p); await p.click(h == 'settings' ? '#gear' : `nav a[href="#${h}"]`); await p.waitForSelector(`#${h}:visible`); };
+  const fill = async (p, who, q, price) => { await home(p); await p.click('#bNew'); await p.click('.pc[data-g=Shirt]'); await p.click('#bSave'); await p.fill(Q, q); await p.fill(P, price); await p.click('#bSave'); await p.fill('#bWho', who); };
   const order = async (p, who, q, price) => { await fill(p, who, q, price); await p.click('#bSave'); await has(p, '#bill', who); };
   const backup = async p => { const [d] = await Promise.all([p.waitForEvent('download'), nav(p, 'settings').then(() => p.click('#safeSave'))]); A(/^foldr-backup-\d{4}-\d\d-\d\d\.txt$/.test(d.suggestedFilename())); return d.path(); };
   try {
-    const [p, c] = await phone(); await p.waitForSelector('#bGo:visible'); A(await p.isHidden('#login')); A(await p.isHidden('#out'));
+    const [p, c] = await phone(); await p.waitForSelector('#bNew:visible'); A(await p.isHidden('#login')); A(await p.isHidden('#out'));
     await order(p, 'Meena', '3', '20'); await order(p, 'Arjun', '2', '40');
     A(!decodeURIComponent(await p.getAttribute('#bill a[href*="wa.me"]', 'href')).includes('See your bill'), 'no dead web link in the message');
     await p.click('[data-s=ready]'); await p.click('[data-s=collected][data-p=Cash]'); await has(p, '#bDayT', '₹80');
@@ -24,7 +24,7 @@ const Q = '.item label:nth-of-type(1) input', P = '.item label:nth-of-type(2) in
     A(await p.locator('#fSave').evaluate(e => e.getBoundingClientRect().bottom <= innerHeight), 'the save button is in view'); await p.focus('#fAmt'); await p.setViewportSize({ width: 390, height: 430 }); await p.waitForFunction(() => document.body.classList.contains('kb')); await pic(p, '5-keypad'); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForFunction(() => !document.body.classList.contains('kb')); await pic(p, '6-petrol');
     await p.click('#fSave'); await has(p, '#dSpent', 'Petrol'); await has(p, '#dOut', '₹500'); await has(p, '#tag', '₹580');
     await p.fill('#open', '100'); await p.fill('#count', '1000'); await has(p, '#tag', 'the box had only ₹180'); A(!/extra|-₹/.test(await p.innerText('#tag')), 'no impossible amount'); await p.locator('#tag').scrollIntoViewIfNeeded(); await pic(p, '10-check'); await p.fill('#count', ''); await p.fill('#open', '1000'); await has(p, '#tag', '₹580'); await p.evaluate(() => scrollTo(0, 0)); await pic(p, '7-daily');
-    await nav(p, 'spending'); await p.click('#sGo'); await p.fill('#fAmt', '20'); await p.click('#fSave'); await has(p, '#form', 'Choose where the money came from'); await pic(p, '8-choose'); await p.click('[data-k=bank]'); A(!(await p.innerText('#form')).includes('Choose where')); await p.click('#fSave'); await has(p, '#list', 'bank or UPI'); await home(p); await p.click('#bGo'); await pic(p, '9-new-order');
+    await nav(p, 'spending'); await p.click('#sGo'); await p.fill('#fAmt', '20'); await p.click('#fSave'); await has(p, '#form', 'Choose where the money came from'); await pic(p, '8-choose'); await p.click('[data-k=bank]'); A(!(await p.innerText('#form')).includes('Choose where')); await p.click('#fSave'); await has(p, '#list', 'bank or UPI'); await home(p); await p.click('#bNew'); await pic(p, '9-new-order');
     // closed, no internet, opened again: everything is there and still saves
     await p.waitForFunction(() => navigator.serviceWorker.controller); await p.close(); down = true;
     let q = await c.newPage(); q.setDefaultTimeout(6000); q.on('pageerror', e => errs.push(e.message)); await q.addInitScript(() => { navigator.canShare = undefined; });
@@ -35,7 +35,7 @@ const Q = '.item label:nth-of-type(1) input', P = '.item label:nth-of-type(2) in
     await fill(q, 'Full', '1', '10'); await q.click('#bSave'); await has(q, '#msg', 'Not saved'); A.equal(await q.inputValue('#bWho'), 'Full'); await q.click('#bSave'); await has(q, '#bill', 'Full');
     // backup, then a new phone brings it back; undo works; a wrong file changes nothing
     const file = await backup(q); await has(q, '#safeWhen', 'today'); await q.locator('#safe').scrollIntoViewIfNeeded(); await pic(q, '2-backup');
-    const [n] = await phone(); await n.waitForSelector('#bGo:visible'); await order(n, 'New phone', '1', '5');
+    const [n] = await phone(); await n.waitForSelector('#bNew:visible'); await order(n, 'New phone', '1', '5');
     await n.setInputFiles('#safeFile', { name: 'x.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await has(n, '#safeSaid', 'not a Foldr backup');
     await n.setInputFiles('#safeFile', file); await has(n, '#safeText', '4 orders'); await nav(n, 'settings'); await n.locator('#safeYes').scrollIntoViewIfNeeded(); await pic(n, '3-bring-back');
     await Promise.all([n.waitForEvent('load'), nav(n, 'settings').then(() => n.click('#safeYes'))]); await has(n, '#bList', 'Full'); await home(n); await has(n, '#bFigs', '₹80');
@@ -45,11 +45,11 @@ const Q = '.item label:nth-of-type(1) input', P = '.item label:nth-of-type(2) in
     await n.waitForFunction(() => navigator.serviceWorker.controller); fs.appendFileSync('public/style.css', '\n/*x*/'); try { build(); } finally { fs.writeFileSync('public/style.css', fs.readFileSync('public/style.css', 'utf8').replace('\n/*x*/', '')); }
     await Promise.all([n.waitForEvent('load'), n.evaluate(() => navigator.serviceWorker.getRegistration().then(r => { r.update(); }))]); await has(n, '#bList', 'Meena'); A.equal(await n.evaluate(async () => (await caches.keys()).length), 1);
     // an iPhone must add it to the home screen first
-    const [i] = await phone({ userAgent: devices['iPhone 14'].userAgent }); await has(i, '#wait', 'Add to Home Screen'); A(await i.isHidden('#bGo')); await pic(i, '4-iphone-first');
+    const [i] = await phone({ userAgent: devices['iPhone 14'].userAgent }); await has(i, '#wait', 'Add to Home Screen'); A(await i.isHidden('#bNew')); await pic(i, '4-iphone-first');
     // inside the Android app: files, copy and print go to the phone
     const ac = await b.newContext({ ...devices['Pixel 7'], viewport: { width: 390, height: 844 } }), a = await ac.newPage(); a.setDefaultTimeout(6000); a.on('pageerror', e => errs.push(e.message)); a.on('console', m => m.type() == 'error' && errs.push(m.text()));
     await a.addInitScript(() => { window.got = []; window.say = 'ok'; window.Phone = { save: (...x) => { got.push(x); setTimeout(() => phoneSaved(say)); }, copy: x => { got.push(['copy', x]); }, print: x => { got.push([x]); }, hasLock: () => window.locked ?? false, setLock: on => on && !window.pin ? false : (window.locked = on, true) }; });
-    await a.goto(U); await a.waitForSelector('#bGo:visible'); A(await a.isHidden('#put')); A.equal(await a.evaluate(() => navigator.serviceWorker.getRegistrations().then(l => l.length)), 0);
+    await a.goto(U); await a.waitForSelector('#bNew:visible'); A(await a.isHidden('#put')); A.equal(await a.evaluate(() => navigator.serviceWorker.getRegistrations().then(l => l.length)), 0);
     await order(a, 'Divya', '2', '30'); await a.click('#bill [data-more]'); await a.click('#bill [data-c]'); await has(a, '#bill [data-c]', 'Copied');
     await a.evaluate(() => window.say = 'cancel'); await nav(a, 'settings').then(() => a.click('#safeSave')); await has(a, '#safeWhen', 'No backup yet');
     await a.evaluate(() => window.say = 'ok'); await nav(a, 'settings').then(() => a.click('#safeSave')); await has(a, '#safeWhen', 'today'); await has(a, '#safeSaid', 'Backup saved');
