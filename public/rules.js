@@ -26,6 +26,8 @@ export function range(mode, at) {
 export const parse = v => {
   v = String(v ?? '').trim();
   if (!v) return null;
+  // 1,200 and 1,20,000 are whole rupees; 62,50 stays 62.50
+  if (/^\d{1,3}(,\d{2,3})*,\d{3}(\.\d{1,2})?$/.test(v)) v = v.replaceAll(',', '');
   if (!/^\d{1,9}([.,]\d{1,2})?$/.test(v)) return;
   const [a, b = ''] = v.split(/[.,]/);
   return +a * 100 + +b.padEnd(2, '0');

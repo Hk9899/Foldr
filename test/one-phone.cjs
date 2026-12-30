@@ -23,6 +23,7 @@ const Q = '.item label:nth-of-type(1) input', P = '.item label:nth-of-type(2) in
     await nav(p, 'daily'); await p.fill('#open', '1000'); await p.click('#dAdd'); await p.waitForSelector('#form:visible'); await p.fill('#fAmt', '500');
     A(await p.locator('#fSave').evaluate(e => e.getBoundingClientRect().bottom <= innerHeight), 'the save button is in view'); await p.focus('#fAmt'); await p.setViewportSize({ width: 390, height: 430 }); await p.waitForFunction(() => document.body.classList.contains('kb')); await pic(p, '5-keypad'); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForFunction(() => !document.body.classList.contains('kb')); await pic(p, '6-petrol');
     await p.click('#fSave'); await has(p, '#dSpent', 'Petrol'); await has(p, '#dOut', '₹500'); await has(p, '#tag', '₹580');
+    await p.locator('#count').pressSequentially('1,200', { delay: 600 }); await p.waitForFunction(() => document.querySelector('#dSaved').innerText == 'Saved.'); A.equal(await p.evaluate(async () => Object.values((await (await fetch('/api/state', { method: 'GET' })).json()).days)[0].count), 120000, '1,200 is twelve hundred');
     await p.fill('#open', '100'); await p.fill('#count', '1000'); await has(p, '#tag', 'the box had only ₹180'); A(!/extra|-₹/.test(await p.innerText('#tag')), 'no impossible amount'); await p.locator('#tag').scrollIntoViewIfNeeded(); await pic(p, '10-check'); await p.fill('#count', ''); await p.fill('#open', '1000'); await has(p, '#tag', '₹580'); await p.evaluate(() => scrollTo(0, 0)); await pic(p, '7-daily');
     await nav(p, 'spending'); await p.click('#sGo'); await p.fill('#fAmt', '20'); await p.click('#fSave'); await has(p, '#form', 'Choose where the money came from'); await pic(p, '8-choose'); await p.click('[data-k=bank]'); A(!(await p.innerText('#form')).includes('Choose where')); await p.click('#fSave'); await has(p, '#list', 'bank or UPI'); await home(p); await p.click('#bNew'); await pic(p, '9-new-order');
     // closed, no internet, opened again: everything is there and still saves
@@ -39,8 +40,11 @@ const Q = '.item label:nth-of-type(1) input', P = '.item label:nth-of-type(2) in
     await n.setInputFiles('#safeFile', { name: 'x.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await has(n, '#safeSaid', 'not a Foldr backup');
     await n.setInputFiles('#safeFile', file); await has(n, '#safeText', '4 orders'); await nav(n, 'settings'); await n.locator('#safeYes').scrollIntoViewIfNeeded(); await pic(n, '3-bring-back');
     await Promise.all([n.waitForEvent('load'), nav(n, 'settings').then(() => n.click('#safeYes'))]); await has(n, '#bList', 'Full'); await nav(n, 'daily'); await has(n, '#mRows', '₹80');
-    await Promise.all([n.waitForEvent('load'), nav(n, 'settings').then(() => n.click('#safeUndo'))]); await has(n, '#bList', 'New phone'); A(!(await n.innerText('#bList')).includes('Meena'));
-    await Promise.all([n.waitForEvent('load'), nav(n, 'settings').then(() => n.click('#safeUndo'))]); await has(n, '#bList', 'Meena');
+    // undo asks first, because it takes away every order made since
+    const undo = async () => { await nav(n, 'settings'); await n.click('#safeUndo'); await has(n, '#safeText', 'before the last backup change'); };
+    await undo(); await has(n, '#safeText', '1 order.'); await has(n, '#safeText', '(4 orders)'); await n.click('#safeNo'); await nav(n, 'bills'); await has(n, '#bList', 'Meena');
+    await undo(); await Promise.all([n.waitForEvent('load'), n.click('#safeYes')]); await has(n, '#bList', 'New phone'); A(!(await n.innerText('#bList')).includes('Meena'));
+    await undo(); await Promise.all([n.waitForEvent('load'), n.click('#safeYes')]); await has(n, '#bList', 'Meena');
     // a new version arrives by itself, and records stay
     await n.waitForFunction(() => navigator.serviceWorker.controller); fs.appendFileSync('public/style.css', '\n/*x*/'); try { build(); } finally { fs.writeFileSync('public/style.css', fs.readFileSync('public/style.css', 'utf8').replace('\n/*x*/', '')); }
     await Promise.all([n.waitForEvent('load'), n.evaluate(() => navigator.serviceWorker.getRegistration().then(r => { r.update(); }))]); await has(n, '#bList', 'Meena'); A.equal(await n.evaluate(async () => (await caches.keys()).length), 1);

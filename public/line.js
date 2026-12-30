@@ -1,4 +1,5 @@
 // Draws an order as clothes on a line: one picture for each piece, as many as fit, and a card for the rest.
+import { esc } from './rules.js';
 const INK = 'var(--ink)';
 // colour, width, outline, the lines inside
 const SHAPE = {
@@ -10,7 +11,7 @@ const SHAPE = {
   other: ['#8fd3b0', 70, 'M4 6h62v78H4Z', 'M4 20h62M4 27h62'],
   rest: ['#fff', 78, 'M4 10h70v52H4Z', ''],
 };
-const shape = (k, x, y, s, text, fresh) => { const [c, w, d, l] = SHAPE[k]; return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s})"><g${fresh ? ' class="hang"' : ''}><path d="${d}" fill="${c}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/><path d="${l}" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>${text ? `<text x="${w / 2}" y="${k == 'rest' ? 45 : 64}" text-anchor="middle" font-size="${text.length > 5 ? 19 : 24}" font-weight="700" fill="${INK}">${text}</text>` : ''}${[-12, 6].map(p => `<rect x="${w / 2 + p}" y="-9" width="7" height="21" rx="2" fill="var(--brand)" stroke="${INK}" stroke-width="1.6"/>`).join('')}</g></g>`; };
+const shape = (k, x, y, s, text, fresh) => { const [c, w, d, l] = SHAPE[k]; return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s})"><g${fresh ? ' class="hang"' : ''}><path d="${d}" fill="${c}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/><path d="${l}" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>${text ? `<text x="${w / 2}" y="${k == 'rest' ? 45 : 64}" text-anchor="middle" font-size="${text.length > 5 ? 19 : 24}" font-weight="700" fill="${INK}">${esc(text)}</text>` : ''}${[-12, 6].map(p => `<rect x="${w / 2 + p}" y="-9" width="7" height="21" rx="2" fill="var(--brand)" stroke="${INK}" stroke-width="1.6"/>`).join('')}</g></g>`; };
 // list: [{ k: 'shirt', n: 8 }, { k: 'kg', n: 1, text: '2.5 kg' }]. fresh: the kind that was just added and drops on the line
 export function clothesLine(list, { rows = 1, fresh } = {}) {
   const all = list.reduce((t, x) => t + x.n, 0), most = rows == 1 ? 5 : 12, room = all > most ? most - 1 : most, show = list.slice(0, room).map(x => ({ ...x, on: 1 }));

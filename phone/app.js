@@ -29,6 +29,7 @@ const trouble = e => { console.error(e); say('That did not work. Please try agai
 $('safeSave').addEventListener('click', () => save().catch(trouble));
 
 let ready;
+const ask = yes => { $('safeYes').textContent = yes; $('safeAsk').hidden = false; $('safeYes').focus(); };
 // the records that came back are shown first
 const again = () => { location.hash = 'bills'; location.reload(); };
 $('safeBack').addEventListener('click', () => { $('safeFile').value = ''; $('safeFile').click(); });
@@ -38,12 +39,17 @@ $('safeFile').addEventListener('change', async e => {
   if (!ready) { $('safeSaid').textContent = 'This is not a Foldr backup, or the file is damaged. Nothing was changed.'; return; }
   const { shop = empty() } = await use(['shop']);
   $('safeText').textContent = `This backup is from ${nice(ready.saved)} and has ${many(ready.S.bills.length)}. It takes the place of everything in this phone now (${many(shop.bills.length)}).`;
-  $('safeAsk').hidden = false; $('safeYes').focus();
+  ask('Use this backup');
 });
 $('safeNo').addEventListener('click', () => { ready = null; $('safeAsk').hidden = true; });
 // what was in the phone is kept, so a wrong backup can be undone
-$('safeYes').addEventListener('click', () => use(['shop'], ({ shop = empty() }) => ({ put: { shop: ready.S, before: shop, backup: ready.saved } })).then(again, trouble));
-$('safeUndo').addEventListener('click', () => use(['shop', 'before'], ({ shop, before }) => ({ put: { shop: before, before: shop } })).then(again, trouble));
+$('safeYes').addEventListener('click', () => use(['shop'], ({ shop = empty() }) => ({ put: { shop: ready.S, before: shop, ...(ready.saved && { backup: ready.saved }) } })).then(again, trouble));
+// the button stays for months, and by then most orders are newer than the backup change: so it asks first
+$('safeUndo').addEventListener('click', () => use(['shop', 'before']).then(({ shop = empty(), before }) => {
+  ready = { S: before }; $('safeSaid').textContent = '';
+  $('safeText').textContent = `This brings back what was in this phone before the last backup change: ${many(before.bills.length)}. It takes the place of everything in this phone now (${many(shop.bills.length)}).`;
+  ask('Bring it back');
+}).catch(trouble));
 
 // a new version is loaded in the background and used at once, unless something is half typed
 if ('serviceWorker' in navigator && !window.Phone) {

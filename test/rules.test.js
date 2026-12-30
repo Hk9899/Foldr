@@ -49,7 +49,7 @@ test('weeks, months, and the shop clock', () => {
 });
 test('money and weight', () => {
   A.equal(amount({ q: 2500, p: 8000, u: 'kg' }), 20000);
-  A.deepEqual(['62.5', '62,50', '0', '', '1.234', '-1', 'abc', '1,000'].map(parse), [6250, 6250, 0, null, undefined, undefined, undefined, undefined]);
+  A.deepEqual(['62.5', '62,50', '0', '', '1.234', '-1', 'abc', '1,000', '1,20,000.50', '1,2000', '12,34', '1,000,5'].map(parse), [6250, 6250, 0, null, undefined, undefined, undefined, 100000, 12000050, undefined, 1234, undefined]);
   A.match(wa({ tel: '9876543210' }, 'a&b'), /me\/919876543210\?text=a%26b$/);
   A.match(wa({ tel: '' }, 'x'), /me\/\?text=x$/);
 });
