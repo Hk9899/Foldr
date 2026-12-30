@@ -90,6 +90,7 @@
  <div class="two"><section><h2>Where the money went</h2><div id="bars"></div></section><section><h2>Details</h2><dl class="sum" id="sum"></dl></section></div>
  <section id="rBox" class="fold open"><div class="head"><h2>Cash box each day</h2><button class="phone" data-fold aria-expanded="true">Hide</button></div><div class="scroll"><table><thead><tr><th>Day<th>In the morning<th>Customers paid<th>Cash spent<th>Should be<th>Counted at night<th>Result</thead><tbody id="box"></tbody></table></div></section>
  <section class="fold"><div class="head"><h2>Sales by customer</h2><button class="phone" data-fold aria-expanded="false">Show</button></div><div class="scroll"><table><thead><tr><th>Customer<th>Orders<th>Cash<th>UPI<th>Total</thead><tbody id="cust"></tbody></table></div></section>
+ <section class="fold" id="rOff"><div class="head"><h2>Cancelled orders <span id="offN"></span></h2><button class="phone" data-fold aria-expanded="false">Show</button></div><div class="scroll"><table><thead><tr><th>Customer<th>Order<th>Cancelled on<th>Total<th>Money back</thead><tbody id="off"></tbody></table></div></section>
  <section class="fold"><div class="head"><h2>Day by day</h2><button class="phone" data-fold aria-expanded="false">Show</button></div><div class="scroll"><table><thead><tr><th>Day<th>Cash<th>UPI<th>Spending<th>Left</thead><tbody id="rows"></tbody><tfoot id="foot"></tfoot></table></div></section>
  <div class="paper" id="recs"></div></div>
 </div>
@@ -102,6 +103,8 @@
 </div></div>
 </main>
 <nav hidden><div class="in" id="bTabs"><a href="#bills" data-t="received"><svg class="ic" aria-hidden="true"><use href="#i-shirt"/></svg><span>To do <b></b></span></a><a href="#bills" data-t="ready"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg><span>Give back <b></b></span></a><a href="#daily"><svg class="ic" aria-hidden="true"><use href="#i-cash"/></svg><span>Money</span></a></div></nav>
+<dialog id="sure" aria-labelledby="sureT"><h2 id="sureT"></h2><p></p><div class="row"><button id="sureNo">No, keep it</button><button id="sureYes">Yes, cancel it</button></div></dialog>
+<dialog id="photo" aria-label="Photo of the bill"><p>This is the photo of the bill. In the Foldr app, your phone opens its Share screen: tap WhatsApp and choose the customer.</p><div class="scroll"></div><div class="row"><button id="photoOk">Close</button></div></dialog>
 <div id="msg" role="alert" hidden><span></span><button></button></div>
 <noscript>Foldr needs JavaScript. Please turn it on in your browser.</noscript>
 </body></html>

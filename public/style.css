@@ -112,7 +112,7 @@ li>b,.no b,li small,.sky h2,.tag p,.bar span,#dSpent span,#cust td:first-child,#
 .now{border:0;padding-top:0;gap:var(--s3)}.now .no b{--most:34px;--of:115vw;line-height:1.1;font-weight:700}.now .no small{font-size:var(--f2);color:var(--ink);margin-top:var(--s1)}.now .at{align-self:start;padding-top:var(--s2);font-weight:700}
 #bills-list:has(.now) .foot .go{background:var(--tint);font-size:var(--f2);min-height:56px}
 .none{display:grid;grid-template-columns:1fr;justify-items:center;text-align:center;gap:var(--s1);padding:56px var(--s4);border:0;color:var(--soft)}.none .ic{width:64px;height:64px;color:var(--ink);stroke-width:1.1;margin-bottom:var(--s2)}.none .f{fill:var(--tint)}.none b{color:var(--ink)}
-.right{color:var(--ok);font-weight:700}.void{text-decoration:line-through;color:var(--soft)}
+.right{color:var(--ok);font-weight:700}
 
 /* one order, and the bill a customer opens */
 #bill .sky h2{--most:38px;margin:0}.sky>p{margin:0 0 var(--s4)}.tag h1{font-size:var(--f4);margin:0 0 var(--s1)}.tag p{margin:var(--s2) 0 0}
@@ -165,6 +165,8 @@ th:first-child,td:first-child{text-align:left}th{font-size:var(--f1);font-weight
 [role=switch] i{flex:none;width:58px;height:34px;border-radius:var(--round);background:var(--edge);padding:4px}[role=switch] i::before{content:'';display:block;width:26px;height:26px;border-radius:50%;background:var(--white);transition:transform .15s}[role=switch][aria-checked=true] i{background:var(--ok)}[role=switch][aria-checked=true] i::before{transform:translateX(24px)}
 #settings p{margin:var(--s1) 0 var(--s3);color:var(--soft)}#settings .card p{margin-bottom:0}#auto{margin-top:var(--s5)}#helpSend{display:inline-block;margin-top:var(--s3);color:var(--ink);border-radius:var(--r);padding:14px var(--s4);text-decoration:none}
 #login{max-width:440px;width:calc(100% - 32px);margin:min(12dvh,110px) auto 0;display:grid;background:var(--white);border-radius:var(--sheet);padding:var(--s5)}#login .mark{font-size:var(--f4);margin:0}#login .mark .logo{width:60px;height:60px;border-radius:15px}
+.acts{display:flex;gap:var(--s2);grid-column:1/-1;margin:var(--s1) 0}.acts>.rdy,.acts>.stop{flex:1 1 40%;margin:0;padding:var(--s1) var(--s2)}.stop,.act .stop{color:var(--alert)}.stop{position:relative;z-index:1;min-height:var(--tap)}
+#sure,#photo{width:min(420px,100% - 32px);padding:var(--s5) var(--s4) var(--s4);border:0;border-radius:var(--sheet);color:var(--ink);background:var(--white)}#sure::backdrop,#photo::backdrop{background:var(--ink);opacity:.5}#sure h2{margin:0 0 var(--s2);font-size:var(--f3)}#sure p,#photo p{margin:0 0 var(--s4);overflow-wrap:anywhere}#photo canvas{display:block;width:100%;border:1px solid var(--line);border-radius:var(--s2);margin-bottom:var(--s4)}:is(#sure,#photo) .row button{flex:1 1 40%;min-height:var(--tap)}#sureYes{color:var(--alert)}
 #msg{position:fixed;z-index:3;inset:auto 12px calc(var(--nav) + 12px + var(--under));max-width:560px;margin:auto;padding:var(--s3) var(--s3) var(--s3) var(--s4);border-radius:var(--r);background:var(--ink);color:var(--white);display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);align-items:center;justify-content:space-between}#msg span{flex:1 1 200px;overflow-wrap:anywhere}
 .deep #msg{bottom:calc(12px + var(--under))}body:has(.shut .foot):not(.deep)[data-v=bills]:not(.kb) #msg,.deep:has(form:not([hidden]) .foot):not(.kb) #msg{bottom:calc(var(--nav) + 94px + var(--under))}.add #msg{display:none}
 
@@ -190,7 +192,7 @@ th:first-child,td:first-child{text-align:left}th{font-size:var(--f1);font-weight
  #foot td:nth-child(3)::before{content:'UPI'}
  #foot td:nth-child(4)::before{content:'Spent'}
  #foot td:nth-child(5)::before{content:'Left'}
- #box tr{grid-template-columns:1fr}#box td:last-child{font-weight:700}#box .right{color:var(--ok)}#box td[data-l]::before{content:attr(data-l)}
+ :is(#box,#off) tr{grid-template-columns:1fr}#box td:last-child{font-weight:700}#box .right{color:var(--ok)}:is(#box,#off) td[data-l]::before{content:attr(data-l)}
  /* a closed line is only the name and the result */
  .scroll tr:has(.day){position:relative;padding:2px 30px 2px 0}.scroll .open:has(.day){padding-bottom:12px}.scroll :is(.day,.none td){white-space:normal;text-align:left;overflow-wrap:anywhere}.scroll .day{display:flex;align-items:center;min-height:44px}.scroll .day::before{content:'';position:absolute;inset:0}.day:focus-visible::before{outline:3px solid var(--ink);outline-offset:-2px;border-radius:8px}
  .scroll .day::after{content:'';position:absolute;right:8px;top:18px;width:8px;height:8px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg)}.scroll .open .day::after{top:23px;transform:rotate(225deg)}

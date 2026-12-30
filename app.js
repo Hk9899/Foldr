@@ -24,16 +24,15 @@ const bill = r => ({
 });
 // open orders always, and everything that happened on or after "from"
 async function state(from) {
-  const [shop, bills, spend, days, prices] = await Promise.all([
+  const [shop, bills, spend, days] = await Promise.all([
     db.query('select daily from shop'),
     db.query(`select * from orders where (st <> 'collected' and not void) or greatest(date, paid_on, done, void_on) >= $1 order by no`, [from]),
     db.query('select id, date, cat, who, amt, source as "from", note from spend where not deleted and date >= $1 order by date, id', [from]),
     db.query('select * from days'),
-    db.query(`select distinct on (i->>'s') i->>'s' s, (i->>'p')::bigint p from orders, jsonb_array_elements(items) with ordinality t(i, n) order by i->>'s', no desc, n desc`),
   ]);
   return {
     version, tz: TZ, from, daily: shop.rows[0].daily, bills: bills.rows.map(bill), spend: spend.rows,
-    days: Object.fromEntries(days.rows.map(r => [r.date, { open: r.open, count: r.count }])), prices: Object.fromEntries(prices.rows.map(r => [r.s, r.p])),
+    days: Object.fromEntries(days.rows.map(r => [r.date, { open: r.open, count: r.count }])),
   };
 }
 

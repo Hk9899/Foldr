@@ -20,7 +20,6 @@
     }
     for (const [w, ago, due, st, items, tel = ''] of [['Lakshmi', 3, -1, 'received', [it('Saree, wash and iron', 2, 9000)], '9000000001'], ['Joseph', 1, 0, 'received', [it('Shirt, iron', 6, 2000), it('Pant, iron', 4, 2500)]], ['Fatima', 0, 2, 'received', [it('Clothes by kg, wash and iron', 3500, 8000, 'kg')], '9000000002'], ['Arjun', 2, 0, 'ready', [it('Shirt, wash and iron', 5, 4000)], '9000000003'], ['Divya', 2, 0, 'ready', [it('Saree, iron', 3, 6000)]]])
       bill({ date: add(t, -ago), due: add(t, due), who: w, tel, items, st });
-    for (const b of s.bills) for (const x of b.items) s.prices[x.s] = x.p;
     return s;
   };
   let S; try { S = JSON.parse(localStorage.getItem(KEY)); } catch { /* storage may be blocked */ } S ??= sample();

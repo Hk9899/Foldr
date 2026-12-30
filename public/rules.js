@@ -129,8 +129,8 @@ export function report(S, a, b) {
 }
 export const signed = c => c == null ? 'Not counted' : (c > 0 ? '+' : '') + money(c);
 
-export const billText = (b, link) => `Foldr bill no. ${b.no}\n${fmt(b.paidOn || b.date, { day: 'numeric', month: 'long', year: 'numeric' })}\nCustomer: ${b.who}\n\n${b.items.map(x => `${x.s}: ${qty(x)} x ${money(x.p)} = ${money(amount(x))}`).join('\n')}\n\nTotal: ${money(total(b))}\n${b.pay ? 'Paid by ' + b.pay : 'To pay when collecting'}${link ? '\nSee your bill: ' + link : ''}\nThank you!`;
-export const readyText = b => `Hello ${b.who}, your clothes are ready at Foldr. Order no. ${b.no}. ${b.pay ? 'It is already paid.' : 'Please pay ' + money(total(b)) + ' when you collect.'} Thank you!`;
+export const billText = (b, link) => `🧾 Foldr bill no. ${b.no}\n${fmt(b.paidOn || b.date, { day: 'numeric', month: 'long', year: 'numeric' })}\nCustomer: ${b.who}\n\n${b.items.map(x => `${x.s}: ${qty(x)} x ${money(x.p)} = ${money(amount(x))}`).join('\n')}\n\nTotal: ${money(total(b))} 💰\n${b.pay ? 'Paid by ' + b.pay + ' ✅' : 'To pay when collecting'}${link ? '\nSee your bill: ' + link : ''}\nThank you! 🙏`;
+export const readyText = b => `Hello ${b.who} 👋\nYour clothes are ready 👕✨\nTotal: ${money(total(b))} ${b.pay ? '(already paid ✅)' : '💰'}\nPlease come and collect them. Thank you! 🙏\nFoldr`;
 // what was typed in "Find an order": part of a name, 4 or more numbers of a phone, or the whole order number
 export function find(bills, text) {
   const q = text.trim().toLowerCase(), n = /^[\d\s+-]+$/.test(q) ? q.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '') : '';

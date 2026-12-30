@@ -21,6 +21,7 @@ const has = (p, s, t) => p.waitForFunction(([s, t]) => document.querySelector(s)
 const home = async p => { while (await p.isVisible('#hm')) { await p.click('#hm', { timeout: 500 }).catch(() => {}); await p.waitForTimeout(30); } await p.click('#bTabs [data-t=received]'); await p.waitForSelector('#bNew:visible'); };
 const nav = async (p, h) => { await home(p); if (h == 'settings') await p.click('#gear'); else if (h != 'bills') { await p.click('nav a[href="#daily"]'); if (h != 'daily') await p.locator(`#mRows a[href="#${h}"]`).first().click(); } await p.waitForSelector(`#${h}:visible`); };
 const more = (p, s) => p.click('#bill [data-more]').then(() => p.click('#bill ' + s));
+const cancel = async p => { await p.click('#bill [data-v]'); await p.click('#sureYes'); await p.waitForSelector('#bill', { state: 'hidden' }); };
 const tab = (p, t) => t == 'collected' ? p.click('#bTabs [data-t=ready]').then(() => p.click('#bDone')) : p.click(`#bTabs [data-t=${t}]`);
 async function clothes(p, items) {
   for (const [i, x] of items.entries()) {
@@ -52,7 +53,7 @@ test('twelve days in the shop, over a week and a month end', async () => {
     }
     for (const o of orders.filter(o => !o.void && o.st != 'collected')) {
       const a = rnd(5); if (a == 0) continue;
-      if (a == 1) { await open(p, o.no, o.st); await more(p, '[data-v]'); await has(p, '#bill', o.pay ? rs(o.sum) + ' given back' : 'Cancelled'); Object.assign(o, { void: true, voidOn: day }); continue; }
+      if (a == 1) { await open(p, o.no, o.st); await p.click('#bill [data-v]'); await has(p, '#sure', o.pay ? rs(o.sum) : 'no money to give back'); await p.click('#sureYes'); await has(p, '#msg', `Order ${o.no} is cancelled`); Object.assign(o, { void: true, voidOn: day }); continue; }
       await open(p, o.no, o.st);
       if (o.st == 'received') { await p.click('#bill [data-s=ready]'); await has(p, '#bill', 'Ready to collect'); o.st = 'ready'; }
       if (a > 2) { const pay = o.pay || sel(['Cash', 'UPI']); await p.click(`#bill [data-s=collected]${o.pay ? '' : `[data-p=${pay}]`}`); await has(p, '#bill', 'Collected on'); if (!o.pay) Object.assign(o, { pay, paidOn: day }); o.st = 'collected'; }
@@ -91,10 +92,15 @@ test('the app is left open over midnight', async () => {
   // something half typed stays
   await home(p); await p.click('#bNew'); await clothes(p, [{ g: 'Shirt', v: 'Iron', q: '1', p: '10' }]); await p.click('#bSave'); await p.fill('#bWho', 'Half'); await p.fill('#bDue', '2027-01-09'); await wake(p, '2027-01-02', 8); A.equal(await p.inputValue('#bWho'), 'Half'); A.equal(await p.inputValue('#bDue'), '2027-01-09');
 });
-test('mistakes are put right: back a step, cancel, restore, edit, delete, undo', async () => {
+test('mistakes are put right: back a step, cancel, edit, delete, undo', async () => {
   const p = await phone('2026-12-27'), no = await order(p, { who: 'Meena', items: [{ g: 'Shirt', v: 'Iron', q: '10', p: '10' }] });
   await p.click('#bill [data-s=ready]'); await p.click('#bill [data-p=Cash]'); await has(p, '#bDayT', rs(10000)); await more(p, '[data-s=back]'); await has(p, '#bDayT', '₹0'); await has(p, '#bill', 'Not paid yet');
-  await p.click('#bill [data-p=UPI]'); await has(p, '#bill', 'Paid by UPI'); await more(p, '[data-v]'); await has(p, '#bill', 'Cancelled'); A(!(await p.innerText('#bDayT')).includes('100')); await p.click('#bill [data-v]'); await has(p, '#bDayT', rs(10000));
+  await p.click('#bill [data-p=UPI]'); await has(p, '#bill', 'Paid by UPI'); await more(p, '[data-v]'); await has(p, '#sure', 'paid ₹100 by UPI. Give this money back'); if (out) await p.screenshot({ path: out + '/cancel-question.png' });
+  await p.click('#sureNo'); await has(p, '#bill', 'Paid by UPI'); await p.click('#bill [data-v]'); A.equal(await p.evaluate(() => goBack()), true); A(await p.isHidden('#sure')); await has(p, '#bill', 'Paid by UPI'); await cancel(p); await has(p, '#bDayT', 'UPI ₹0'); await has(p, '#bList', 'Nothing is waiting'); await p.click('#bDone'); await has(p, '#bList', 'Nothing was collected');
+  // Give back: an order can be cancelled from the list, before and after the customer was told; it is still found, and cannot come back
+  const two = await order(p, { who: 'Ravi', items: [{ g: 'Shirt', v: 'Iron', q: '1', p: '30' }] }); await p.click('#bill [data-s=ready]'); await home(p); await tab(p, 'ready'); await has(p, '#bList', 'Tell on WhatsApp'); await p.waitForTimeout(400); if (out) await p.screenshot({ path: out + '/give-back.png' });
+  await p.click(`#bList [data-v][data-n="${two}"]`); await has(p, '#sure', 'Ravi has not paid'); await p.click('#sureYes'); await has(p, '#bList', 'Nothing is waiting'); await has(p, '#msg', 'is cancelled'); await p.clock.runFor(3500); await p.waitForSelector('#msg', { state: 'hidden' });
+  await p.click('#bTabs [data-t=received]'); await p.click('#bLook'); await p.fill('#bFind', 'Ravi'); await has(p, '#bFound', 'No order found'); await nav(p, 'reports'); await has(p, '#offN', '(2)'); await p.click('#rOff [data-fold]'); await has(p, '#off', 'Ravi'); const off = await p.locator('#off').textContent(); A(off.includes('Was not paid') && off.includes('₹100, UPI')); if (out) { await p.locator('#rOff').scrollIntoViewIfNeeded(); await p.locator('#off .day').first().click(); await p.waitForTimeout(300); await p.screenshot({ path: out + '/cancelled.png' }); }
   await spend(p, { cat: 'Rent', amt: '900', from: 'bank' }); await p.click('[data-e]'); A.equal(await p.inputValue('#fFrom'), 'bank'); await p.click('#form [data-k=drawer]'); await p.click('#fSave'); await nav(p, 'daily'); await has(p, '#dSpent', '₹900');
   await nav(p, 'spending'); await p.click('[data-e]'); await p.click('#fDel'); await p.waitForSelector('#undoB:visible'); await nav(p, 'daily'); await has(p, '#dOut', '₹0'); await nav(p, 'spending'); await p.click('#undoB'); await has(p, '#sTitle', '₹900');
   // Android's back button

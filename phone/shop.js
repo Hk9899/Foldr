@@ -1,11 +1,8 @@
 // What the online server does, but inside the phone. S is everything the shop has. Changes S and returns [status, answer].
 import { backOn, checkOrder, checkSpend, isDate, ITEMS, label, parse, SERVICES, CATS, OLD_CATS } from '../public/rules.js';
 
-export const empty = () => ({ from: '2000-01-01', version: 'phone', local: true, tz: 'Asia/Kolkata', daily: true, bills: [], spend: [], days: {}, prices: {} });
+export const empty = () => ({ from: '2000-01-01', version: 'phone', local: true, tz: 'Asia/Kolkata', daily: true, bills: [], spend: [], days: {} });
 const no = (status, error, err) => [status, { error, err }], FIX = 'Not saved. Please fix the boxes marked in red.', WRONG = 'Something went wrong. Please try again.';
-
-// the last price charged for each kind of work, filled in on the next order
-const prices = S => { S.prices = {}; for (const b of S.bills) for (const x of b.items) S.prices[x.s] = x.p; };
 
 export function change(S, url, b, t) {
   const [, , what, id, act] = url.split('?')[0].split('/'), x = S.bills.find(x => x.no == id);
@@ -14,14 +11,13 @@ export function change(S, url, b, t) {
     const { ok, err, value: v } = checkOrder(b, t); if (!ok) return no(400, FIX, err);
     if (!S.bills.some(y => y.key == b.key)) {
       S.bills.push({ key: b.key, no: (S.bills.at(-1)?.no ?? 0) + 1, date: t, due: v.due, who: v.who, tel: v.tel, items: v.items, st: 'received', void: false, atPickup: false, ...(v.pay && { pay: v.pay, paidOn: t }) });
-      for (const i of v.items) S.prices[i.s] = i.p;
     }
   } else if (what == 'orders') {
     if (!x) return no(404, 'Order not found.');
     if (!act) {
       if (x.void || x.pay) return no(409, 'This order was changed. Look at it again.');
       const { ok, err, value: v } = checkOrder(b, t, x.due); if (!ok) return no(400, FIX, err);
-      Object.assign(x, { who: v.who, tel: v.tel, due: v.due, items: v.items }); prices(S);
+      Object.assign(x, { who: v.who, tel: v.tel, due: v.due, items: v.items });
     } else if (act == 'void') {
       if (x.void && !b.void && backOn(x) && backOn(x) != t) return no(409, 'The money was given back on another day. Please make a new order.');
       if (x.void != b.void) Object.assign(x, { void: b.void, voidOn: b.void ? t : undefined });
@@ -67,7 +63,6 @@ export function fromBackup(text) {
     must(0, new Set(S.bills.map(b => b.no)).size == S.bills.length);
     S.spend = j.spend.map(x => ({ id: must(x.id, /^[0-9a-f-]{36}$/.test(x.id)), date: date(x.date), cat: one(x.cat, [...CATS, ...OLD_CATS]), who: str(x.who, 60), amt: whole(x.amt), from: one(x.from, ['bank', 'drawer']), note: str(x.note, 80) }));
     for (const [d, r] of Object.entries(j.days)) S.days[date(d)] = { ...(r.open != null && { open: whole(r.open) }), ...(r.count != null && { count: whole(r.count) }) };
-    prices(S);
     return { S, saved: date(j.saved) };
   } catch { return null; }
 }

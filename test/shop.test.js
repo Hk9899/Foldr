@@ -9,7 +9,7 @@ const shop = () => { const S = empty(); return [S, (url, b, t = T) => change(S, 
 test('an order goes forward and back, and money counts on the day it is paid', () => {
   const [S, go] = shop();
   assert.equal(go('/orders', order('a'))[0], 200); assert.equal(go('/orders', order('a'))[0], 200); go('/orders', order('b', 'UPI'));
-  assert.deepEqual(S.bills.map(b => b.no), [1, 2], 'the same order sent twice is kept once'); assert.equal(paid(S, T, 'UPI'), 6000); assert.equal(S.prices['Shirt, iron'], 2000);
+  assert.deepEqual(S.bills.map(b => b.no), [1, 2], 'the same order sent twice is kept once'); assert.equal(paid(S, T, 'UPI'), 6000);
   const step = (no, from, to, pay) => go(`/orders/${no}/step`, { from, to, pay }, add(T, 1))[0];
   assert.equal(step(1, 'ready', 'collected', 'Cash'), 409, 'an old screen changes nothing');
   assert.equal(step(1, 'received', 'ready'), 200); assert.equal(step(1, 'ready', 'collected'), 400, 'payment must be chosen'); assert.equal(step(1, 'ready', 'collected', 'Cash'), 200);
@@ -79,7 +79,6 @@ test('an order is changed until it is paid, and never after', () => {
   go('/orders', order('a')); go('/orders', order('b', 'Cash'));
   assert.equal(put(1, { who: 'Asha', tel: '', items: [{ g: 'Chudi', v: 'Wash', q: '2', p: '45.50' }] }), 200);
   assert.deepEqual([S.bills[0].who, S.bills[0].tel, S.bills[0].items, S.bills[0].st, S.bills[0].date, S.bills[0].key], ['Asha', '', [{ s: 'Chudi, wash', q: 2, p: 4550 }], 'received', T, 'a']);
-  assert.deepEqual(S.prices, { 'Chudi, wash': 4550, 'Shirt, iron': 2000 });
   assert.equal(put(1, {}, add(T, 9)), 200, 'a ready day that has passed may stay'); assert.equal(put(1, { due: add(T, 3) }, add(T, 9)), 400, 'but not a new day in the past');
   assert.equal(put(1, { who: '' }), 400); assert.equal(put(2, {}), 409, 'paid'); go('/orders/1/void', { void: true }); assert.equal(put(1, {}), 409, 'cancelled'); assert.equal(put(9, {}), 404);
   assert.equal(paid(S, T, 'Cash'), 6000);

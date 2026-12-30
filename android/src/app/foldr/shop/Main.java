@@ -15,6 +15,7 @@ import android.os.SystemClock;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.provider.DocumentsContract;
+import android.util.Base64;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.webkit.JavascriptInterface;
@@ -27,6 +28,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -180,6 +183,22 @@ public class Main extends Activity {
         text = body;
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType(type); i.putExtra(Intent.EXTRA_TITLE, name);
         if (!go(i, SAVE)) web.evaluateJavascript("phoneSaved('bad')", null);
+      } });
+    }
+    // the picture of a bill goes to the app that the owner picks on the phone's Share screen
+    @JavascriptInterface public void share(final String name, final String png) {
+      boolean ok = false; final File dir = Share.folder(Main.this), f = new File(dir, name);
+      try {
+        dir.mkdirs(); File[] old = dir.listFiles(); if (old != null) for (File o : old) o.delete();
+        OutputStream o = new FileOutputStream(f); try { o.write(Base64.decode(png, Base64.DEFAULT)); } finally { o.close(); }
+        ok = true;
+      } catch (Exception e) { /* said below */ }
+      final boolean made = ok;
+      runOnUiThread(new Runnable() { public void run() {
+        if (!made) { Toast.makeText(Main.this, "The photo did not work. Send the bill as text.", Toast.LENGTH_LONG).show(); return; }
+        Uri u = Uri.parse("content://app.foldr.shop.bills/" + Uri.encode(name));
+        Intent i = new Intent(Intent.ACTION_SEND); i.setType("image/png"); i.putExtra(Intent.EXTRA_STREAM, u); i.setClipData(ClipData.newRawUri("", u)); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        go(Intent.createChooser(i, "Send the bill"), 0);
       } });
     }
     @JavascriptInterface public boolean hasFolder() { return kept().contains("folder"); }

@@ -32,9 +32,9 @@ test('nothing opens without a login', async () => {
   A.equal((await go('PUT', '/api/daily', undefined, { 'content-type': 'text/plain' })).status, 415);
 });
 test('an order from start to finish', async () => {
-  let s = await ok('GET', '/api/state'); A.deepEqual([s.bills, s.spend, s.prices, s.daily], [[], [], {}, true]);
+  let s = await ok('GET', '/api/state'); A.deepEqual([s.bills, s.spend, s.daily], [[], [], true]);
   const o = order(); await ok('POST', '/api/orders', o); s = await ok('POST', '/api/orders', o);
-  A.equal(s.bills.length, 1, 'saving twice makes one order'); A.equal(s.prices['Shirt, iron'], 2000);
+  A.equal(s.bills.length, 1, 'saving twice makes one order');
   s = await ok('POST', '/api/orders', order({ pay: 'UPI' })); A.deepEqual(s.bills.map(b => b.no), [1, 2]); A.equal(s.bills[1].paidOn, T);
   const b = async () => (await ok('GET', '/api/state')).bills[0];
   A.equal((await step(1, 'ready', 'collected', 'Cash')).status, 409, 'not ready yet');

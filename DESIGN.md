@@ -47,7 +47,7 @@ A letter F made from one folded cloth. `logo.svg` is the master.
 | Bar | Shows | From there |
 |---|---|---|
 | To do | The order to do now, then "After this" by day | Find, New order, one order |
-| Give back | Who must be told, who is waiting | Tell on WhatsApp, collected orders |
+| Give back | Who must be told, who is waiting | Tell on WhatsApp, cancel an order, collected orders |
 | Money | Cash box of the day, then the month in four lines | Add spending, Spending, Reports |
 
 The bar is hidden while a form, an order or a search is open; then "Back" is at the top. Back always goes one step. An order that is typed or changed also has "Cancel" at the top right on every step, which leaves it at once.
@@ -61,6 +61,8 @@ The bar is hidden while a form, an order or a search is open; then "Back" is at 
 | `#bPics .pc` | Count clothes | The whole key adds one. Minus stays away from the middle of the key |
 | `.seg` | Week or month | The chosen one is white with a line around it, with `aria-pressed` |
 | `input` | Typing | Wrong: `aria-invalid`, and a sentence under the box that says how to fix it |
+| `#sure` | The question before an order is cancelled | Says who paid what and that it must be given back. "No, keep it" comes first. The button that opens it says only "Cancel order" |
+| `public/picture.js` | The bill as a photo | Drawn with the same colours. 1080 wide, as high as the order needs |
 | `#msg` | One message | Says what happened, with one button. An "Undo" goes away after 3 seconds; a problem stays until it is read |
 
 ## Words

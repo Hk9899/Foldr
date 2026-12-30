@@ -33,7 +33,7 @@ There is no way yet to move records from the first to the second.
 - The shop's clock is India time. `SHOP_TIME_ZONE` changes it.
 
 ## Money given back
-Cancelling a paid order takes the money off on the day it is cancelled, so a day that was already counted never changes. It can be restored on the same day only. Going back from "Collected" removes the payment only on the day it was taken.
+Cancelling a paid order takes the money off on the day it is cancelled, so a day that was already counted never changes. Foldr asks before it cancels, and a cancelled order cannot be brought back on the screens. It stands only in Reports, under "Cancelled orders". Going back from "Collected" removes the payment only on the day it was taken.
 
 ## Demo
 `node demo/build.js demo.html` puts the real screens and made-up orders in one file, to try a new look before it goes online.

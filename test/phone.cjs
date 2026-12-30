@@ -29,7 +29,7 @@ const env = { ...process.env, PORT, APP_URL: U, BETTER_AUTH_SECRET: 'x'.repeat(4
     // wrong entries stay on the phone
     for (const [t, w] of [['98765432109999', '9876543210'], ['+919876543210', '9876543210'], ['abc', '']]) { await p.fill('#bTel', ''); await p.locator('#bTel').pressSequentially(t); A.equal(await p.inputValue('#bTel'), w); A.equal(await p.evaluate(() => document.activeElement.id), 'bTel'); }
     await p.click('[data-step="1"]'); await p.click('[data-r]');
-    const fill = async (p, who, q, price) => { await home(p); await p.click('#bNew'); await p.click('.pc[data-g=Shirt]'); await p.click('#bSave'); await p.fill(Q, q); if (price) await p.fill(P, price); else A.equal(await p.inputValue(P), '20', 'last price comes back'); await p.click('#bSave'); await p.fill('#bWho', who); await p.fill('#bTel', '9876543210'); };
+    const fill = async (p, who, q, price) => { await home(p); await p.click('#bNew'); await p.click('.pc[data-g=Shirt]'); await p.click('#bSave'); await p.fill(Q, q); A.equal(await p.inputValue(P), '', 'the owner types every price'); await p.fill(P, price || '20'); await p.click('#bSave'); await p.fill('#bWho', who); await p.fill('#bTel', '9876543210'); };
     await home(p); await p.click('#bNew'); await p.click('#bKind+.pick [data-k=Iron]');
     // no internet: nothing is lost, and the retry makes one order
     await fill(p, 'Meena & <b>', '3', '20'); await c.setOffline(true); await p.click('#bSave'); await has(p, '#msg', 'No internet'); A.equal(await p.inputValue('#bWho'), 'Meena & <b>'); await pic(p, '9-no-internet');
@@ -42,7 +42,7 @@ const env = { ...process.env, PORT, APP_URL: U, BETTER_AUTH_SECRET: 'x'.repeat(4
     // a second phone sees the change
     const [p2] = await phone(); await login(p2); A.equal(await p2.locator('#bTabs b').first().innerText(), '2');
     await p.click('[data-s=ready]'); await has(p, '#bill', 'Tell customer');
-    let h = await p.getAttribute('#bill a[data-m]', 'href'); A(h.startsWith('https://wa.me/919876543210?') && decodeURIComponent(h).includes('Order no. 1') && decodeURIComponent(h).includes('₹60'));
+    let h = await p.getAttribute('#bill a[data-m]', 'href'); A(h.startsWith('https://wa.me/919876543210?') && decodeURIComponent(h).includes('Your clothes are ready') && decodeURIComponent(h).includes('₹60'));
     await p2.click('[data-o="1"]'); await p2.click('[data-s=ready]'); await has(p2, '#msg', 'another phone'); await has(p2, '#bill', 'Tell customer');
     await p.click('[data-p=Cash]'); await has(p, '#bill', 'Paid by Cash'); await has(p, '#bDayT', 'cash ₹60');
     h = decodeURIComponent(await p.getAttribute('#bill .act a', 'href')); const link = h.match(/http\S+\/b\/\S+/)[0];
