@@ -140,10 +140,11 @@ test('five orders are ready with five taps', async () => {
 });
 test('a half-typed order comes back after the phone closes the app', async () => {
   const p = await phone('2026-12-27'), small = () => p.innerText('#bNew'), again = async () => { await p.reload(); await p.waitForFunction(() => !document.querySelector('header').hidden); await home(p); };
-  A.equal(await small(), 'New order'); await p.click('#bNew'); A(await p.isHidden('#bClear')); await clothes(p, [{ g: 'Shirt', v: 'Wash', q: '3', p: '10' }, { g: 'Clothes by kg', v: 'Iron', q: '2.5', p: '40' }]); await p.click('#bSave'); await p.fill('#bTel', '98765'); await p.fill('#bWho', 'Meena'); await p.click('#bPay+.pick [data-k=UPI]');
+  A.equal(await small(), 'New order'); await p.click('#bNew'); await p.click('#bStop'); A(await p.isHidden('#msg'), 'nothing typed, nothing to undo'); await p.click('#bNew'); await clothes(p, [{ g: 'Shirt', v: 'Wash', q: '3', p: '10' }, { g: 'Clothes by kg', v: 'Iron', q: '2.5', p: '40' }]); await p.click('#bSave'); await p.fill('#bTel', '98765'); await p.fill('#bWho', 'Meena'); await p.click('#bPay+.pick [data-k=UPI]');
   await p.clock.setSystemTime(at('2026-12-31')); await again(); A.equal(await small(), 'Finish the new order'); if (out) await p.screenshot({ path: out + '/home.png' });
-  await p.click('#bNew'); await has(p, '#bSum', '3 shirts wash, 2.5 kg iron'); if (out) await p.screenshot({ path: out + '/half.png' });
-  await p.click('#bClear'); A.equal(await p.innerText('#bSum'), ''); await p.click('#msg button'); await has(p, '#bSum', '3 shirts');
+  await p.click('#bNew'); await has(p, '#bSum', '3 shirts wash, 2.5 kg iron'); const kept = await p.evaluate(() => localStorage.getItem('foldr-half')); if (out) await p.screenshot({ path: out + '/half.png' });
+  await p.click('[data-step="2"]'); await p.click('#bStop'); await p.waitForSelector('#bForm', { state: 'hidden' }); A.equal(await small(), 'New order'); await p.click('#msg button'); await has(p, '#bSum', '3 shirts');
+  await p.click('#bStop'); await p.clock.runFor(7000); A(await p.isHidden('#msg'), 'Undo goes away by itself'); await p.click('#bNew'); A.equal(await p.innerText('#bSum'), ''); await p.evaluate(x => localStorage.setItem('foldr-half', x), kept); await again(); await p.click('#bNew');
   await p.click('#bSave'); await p.click('#bSave'); A.deepEqual([await p.inputValue('#bWho'), await p.inputValue('#bTel'), await p.inputValue('#bPay'), await p.inputValue('#bDue')], ['Meena', '98765', 'UPI', '2027-01-02']); await p.fill('#bTel', '');
   // the app closes after the order was saved, but before the boxes were emptied
   const half = await p.evaluate(() => localStorage.getItem('foldr-half')); await p.click('#bSave'); await has(p, '#bill', 'Meena'); A.equal(await p.evaluate(() => localStorage.getItem('foldr-half')), null);
@@ -203,7 +204,7 @@ test('small phones, big text, and long names fit', async () => {
 });
 test('three years of orders stay quick', async () => {
   const bills = [], days = {}; let d = '2024-01-01'; for (let i = 1; i <= 15000; i++) { if (i % 15 == 0) { d = next(d); days[d] = { open: 1000, count: 1000 }; } bills.push({ key: 'k' + i, no: i, date: d, due: d, who: 'Customer ' + i % 300, tel: '', items: [{ s: 'Shirt, iron', q: 5, p: 1000 }, { s: 'Pant, iron', q: 2, p: 1500 }], st: 'collected', void: false, atPickup: true, pay: i % 2 ? 'Cash' : 'UPI', paidOn: d, done: d }); }
-  const p = await phone(next(d)); await p.setInputFiles('#safeFile', { name: 'b.txt', mimeType: 'text/plain', buffer: Buffer.from(JSON.stringify({ app: 'foldr', saved: d, daily: true, bills, spend: [], days })) }); await has(p, '#safeText', '15000 orders'); await Promise.all([p.waitForEvent('load'), nav(p, 'settings').then(() => p.click('#safeYes'))]); await p.waitForSelector('nav:visible');
+  const p = await phone(next(d), { reducedMotion: 'reduce' }); await p.setInputFiles('#safeFile', { name: 'b.txt', mimeType: 'text/plain', buffer: Buffer.from(JSON.stringify({ app: 'foldr', saved: d, daily: true, bills, spend: [], days })) }); await has(p, '#safeText', '15000 orders'); await Promise.all([p.waitForEvent('load'), nav(p, 'settings').then(() => p.click('#safeYes'))]); await p.waitForSelector('nav:visible');
   const t0 = Date.now(); await order(p, { who: 'Fast', items: [{ g: 'Shirt', v: 'Iron', q: '1', p: '10' }] }); const t = Date.now() - t0; t0; const t1 = Date.now(); await nav(p, 'reports'); await has(p, '#rTitle', '20'); console.log(`    one order ${t} ms, reports ${Date.now() - t1} ms, ${(bills.length)} orders`); A(t < 3000, 'saving is slow: ' + t);
 });
 

@@ -18,7 +18,7 @@ const Q = '.item label:nth-of-type(1) input', P = '.item label:nth-of-type(2) in
     const [p, c] = await phone(); await p.waitForSelector('#bNew:visible'); A(await p.isHidden('#login')); A(await p.isHidden('#out'));
     await order(p, 'Meena', '3', '20'); await order(p, 'Arjun', '2', '40');
     A(!decodeURIComponent(await p.getAttribute('#bill a[href*="wa.me"]', 'href')).includes('See your bill'), 'no dead web link in the message');
-    await p.click('[data-s=ready]'); await p.click('[data-s=collected][data-p=Cash]'); await has(p, '#bDayT', '₹80');
+    await p.click('#bill [data-ed]'); await p.click('.pc[data-g=Pant]'); await p.click('#bStop'); await has(p, '#hT', 'Order 2'); A(!(await p.innerText('#bill')).includes('Pant'), 'a cancelled change is not saved'); await p.click('[data-s=ready]'); await p.click('[data-s=collected][data-p=Cash]'); await has(p, '#bDayT', '₹80');
     // petrol paid from the cash box is added in Daily cash and shows there
     await nav(p, 'daily'); await p.fill('#open', '1000'); await p.click('#dAdd'); await p.waitForSelector('#form:visible'); await p.fill('#fAmt', '500');
     A(await p.locator('#fSave').evaluate(e => e.getBoundingClientRect().bottom <= innerHeight), 'the save button is in view'); await p.focus('#fAmt'); await p.setViewportSize({ width: 390, height: 430 }); await p.waitForFunction(() => document.body.classList.contains('kb')); await pic(p, '5-keypad'); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForFunction(() => !document.body.classList.contains('kb')); await pic(p, '6-petrol');

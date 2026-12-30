@@ -59,7 +59,7 @@ form label{display:grid;align-content:start;gap:var(--s1);font-weight:700}
 /* the top says where you are, the bar at the bottom goes to the four main screens */
 header{position:sticky;top:0;z-index:2;background:var(--sky);padding-top:env(safe-area-inset-top)}
 header .in{display:flex;align-items:center;gap:var(--s3);min-height:68px;padding-block:var(--s2)}
-#hT{flex:1;font-size:26px}#hm,#gear,#bLook{display:flex;align-items:center;gap:var(--s1);min-height:var(--tap);font-size:var(--f1);font-weight:650;color:var(--ink);background:none;text-decoration:none;flex:none;padding:0}#gear,#bLook{flex-direction:column;justify-content:center;gap:0;min-width:var(--tap)}#hm{margin-left:-6px;padding-right:var(--s2)}
+#hT{flex:1;font-size:26px}#hm,#gear,#bLook{display:flex;align-items:center;gap:var(--s1);min-height:var(--tap);font-size:var(--f1);font-weight:650;color:var(--ink);background:none;text-decoration:none;flex:none;padding:0}#gear,#bLook{flex-direction:column;justify-content:center;gap:0;min-width:var(--tap)}#bStop{flex:none;font-size:var(--f1)}#hm{margin-left:-6px;padding-right:var(--s2)}
 nav{position:fixed;z-index:2;inset:auto 0 0;background:var(--white);border-top:1px solid var(--line);padding-bottom:var(--under)}
 nav .in{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;height:var(--nav);padding-inline:max(4px,calc(50vw - 320px))}
 nav a{display:grid;justify-items:center;align-content:center;gap:2px;color:var(--soft);font-size:var(--f1);line-height:1.2;font-weight:600;text-decoration:none}nav .ic{width:56px;height:28px;padding:2px;border-radius:14px}nav b{color:var(--ink)}

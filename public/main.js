@@ -33,8 +33,9 @@ if (window.visualViewport) { keypad(); visualViewport.addEventListener('resize',
 
 // ---- talking to the server ----
 const NO_NET = 'No internet. Not saved. What you typed is still here.';
-let msgDo;
-function say(t, label = 'OK', f) { $('msg').firstChild.textContent = t; $('msg').lastChild.textContent = label; msgDo = f; $('msg').hidden = !t; }
+let msgDo, msgT;
+// an offer to undo goes away by itself; a problem stays until it is read
+function say(t, label = 'OK', f) { clearTimeout(msgT); if (label == 'Undo') msgT = setTimeout(say, 6000, ''); $('msg').firstChild.textContent = t; $('msg').lastChild.textContent = label; msgDo = f; $('msg').hidden = !t; }
 on('msg', e => { if (e.target.tagName == 'BUTTON') { const f = msgDo; say(''); f?.(); } });
 
 async function call(method, path, data, keepalive) {
@@ -99,7 +100,7 @@ function bar() {
   const v = shownScreen(), f = formOpen(v), one = v == 'bills' && !f && shown != null, look = v == 'bills' && finding, deep = f || one || look, back = deep || v != 'bills' && v != 'daily' || v == 'bills' && tab == 'collected';
   const list = { received: S.bills.some(b => !b.void && b.st == 'received') ? 'Do this one now' : 'To do', ready: 'Give back', collected: 'Collected' }[tab];
   $('hT').textContent = v == 'bills' ? f ? ord ? 'Change order ' + ord.no : 'New order' : one ? 'Order ' + shown : look ? 'Find an order' : list : v == 'spending' && f ? edit ? 'Change spending' : 'Add spending' : { daily: S.daily ? 'Cash box' : 'Money', spending: 'Spending', reports: 'Reports', settings: 'Settings' }[v];
-  $('hm').hidden = !back; $('gear').hidden = back; $('bLook').hidden = back || v != 'bills';
+  $('hm').hidden = !back; $('gear').hidden = back; $('bLook').hidden = back || v != 'bills'; $('bStop').hidden = v != 'bills' || !f;
   document.querySelector('nav').hidden = deep;
   for (const a of $('bTabs').children) (v == 'bills' ? a.dataset.t == (tab == 'collected' ? 'ready' : tab) : v != 'settings' && !a.dataset.t) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   document.body.dataset.v = v; document.body.classList.toggle('deep', deep);
@@ -290,7 +291,7 @@ function drawDays() {
 // an order that is not saved yet is kept in this phone, because the phone may close the app at any time
 const HALF = 'foldr-half', sofar = () => ({ who: $('bWho').value, tel: $('bTel').value, due: $('bDue').value, pay: $('bPay').value, items: typed() }), begun = o => !!(o.who || o.tel || o.items.length);
 function keep() {
-  const some = begun(sofar()); $('bClear').hidden = !!ord || !some; if (ord) return;
+  const some = begun(sofar()); if (ord) return;
   $('bNew').lastChild.textContent = some ? 'Finish the new order' : 'New order';
   try { if (some) localStorage.setItem(HALF, JSON.stringify({ key: orderKey, ...sofar() })); else localStorage.removeItem(HALF); } catch (e) { console.error(e); }
 }
@@ -302,7 +303,11 @@ function bringBack() {
   } catch (e) { console.error(e); }
   fillOrder(blank());
 }
-on('bClear', () => { const was = sofar(); fillOrder(blank()); say('Order cleared.', 'Undo', () => fillOrder(was)); });
+// Cancel leaves from any step. An order being changed stays as it was saved; a new one is emptied, and Undo opens it again
+on('bStop', () => {
+  const was = sofar(), old = ord; closeOrder(); if (old) return;
+  fillOrder(blank()); if (begun(was)) say('Order cancelled.', 'Undo', () => { fillOrder(was); newOrder(); });
+});
 // puts an order, or an empty one, in the boxes
 const blank = () => ({ who: '', tel: '', due: add(today(), 2), pay: '', items: [] });
 function fillOrder(o) {

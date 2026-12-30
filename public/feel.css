@@ -10,6 +10,7 @@ nav .ic{transition:background-color .2s}
 @media(prefers-reduced-motion:no-preference){:is(.go,.act .main,.act a,.rdy,.pc,.pick button,#bDays button,#dAdd,.save button):active:not(:disabled){transform:scale(.96)}}
 /* everything that can be tapped answers while the finger is down */
 nav a:active .ic,#hm:active,#bLook:active,#gear:active,.sky .step button:active:not(:disabled),.sky.step button:active:not(:disabled),#mRows a:active,.scroll tr:has(.day:active){background:var(--tint)}
+#bStop:active:not(:disabled){background:var(--white)}
 a.rdy:active,#helpSend:active{background:var(--sky)}
 #hm,#bLook,#gear{border-radius:14px}
 #msg{box-shadow:0 8px 28px rgb(20 59 82/.35);animation:rise .22s var(--ease)}@keyframes rise{from{transform:translateY(24px);opacity:0}}
