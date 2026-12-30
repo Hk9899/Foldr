@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { change, empty, fromBackup, toBackup } from '../phone/shop.js';
-import { add, find, paid, report } from '../public/rules.js';
+import { add, CATS, day, find, ITEMS, paid, report, SERVICES, total, WHO } from '../public/rules.js';
 
 const T = '2026-12-26', ID = '00000000-0000-4000-8000-00000000000', order = (key, pay = '') => ({ key, who: 'Meena', tel: '9876543210', due: add(T, 2), pay, items: [{ g: 'Shirt', v: 'Iron', q: '3', p: '20' }] });
 const shop = () => { const S = empty(); return [S, (url, b, t = T) => change(S, '/api' + url + '?from=x', b, t)]; };
@@ -26,6 +26,35 @@ test('a day that was counted never changes: going back and cancelling later', ()
   assert.equal(go('/orders/1/void', { void: false }, T2)[0], 200, 'a mistake can be undone the same day'); assert.equal(paid(S, T2, 'Cash'), 0);
   go('/orders/1/void', { void: true }, T2); assert.equal(go('/orders/1/void', { void: false }, add(T, 2))[0], 409); assert.equal(paid(S, T2, 'Cash'), -6000);
   go('/orders', order('b')); go('/orders/2/void', { void: true }); assert.equal(go('/orders/2/void', { void: false }, T2)[0], 200, 'an unpaid order can come back any day');
+});
+test('told on WhatsApp is remembered only while the order is ready', () => {
+  const [S, go] = shop(), told = () => { go('/orders/1/told', {}); return S.bills[0].told; };
+  go('/orders', order('a')); assert.equal(told(), undefined); go('/orders/1/step', { from: 'received', to: 'ready' }); assert.equal(told(), T);
+  go('/orders/1/step', { from: 'ready', to: 'back' }); assert.deepEqual([S.bills[0].st, S.bills[0].told], ['received', undefined]);
+});
+test('300 made-up shops: totals match a plain sum, and a backup keeps them', () => {
+  let seed = 1; const r = n => (seed = seed * 48271 % 2147483647) % n, pick = l => l[r(l.length)]; // the same shops on every run
+  for (let run = 0; run < 300; run++) {
+    const [S, go] = shop(), first = add(T, -9); let t = T; go('/days/' + first, { open: '1000000' });
+    for (let i = 0; i < 120; i++) {
+      if (!r(6)) t = add(t, 1 + r(3));
+      const x = S.bills.length ? pick(S.bills) : { no: 1 }, g = pick(ITEMS), cat = pick(CATS), step = (to, pay) => go(`/orders/${x.no}/step`, { from: x.st, to, pay }, t);
+      const [status] = [
+        () => go('/orders', { key: 'k' + i, who: pick(['Meena', 'ரவி', 'O\'Neil <b>']), tel: pick(['', '9876543210']), due: add(t, r(5)), pay: pick(['', 'Cash', 'UPI']), items: [{ g, v: pick(SERVICES), q: g == 'Clothes by kg' ? pick(['2,5', '0.125']) : pick(['1', '9999']), p: pick(['20', '62.5', '99999']) }] }, t),
+        () => step('ready'), () => step('collected', x.pay ? undefined : pick(['Cash', 'UPI'])), () => step('back'),
+        () => go(`/orders/${x.no}/void`, { void: !r(2) }, t),
+        () => go('/spend/' + ID.slice(0, -3) + String(i).padStart(4, '0'), { cat, who: WHO[cat] ? 'Raju' : '', date: add(t, -r(3)), from: pick(['drawer', 'bank']), amt: pick(['10', '5.5']) }, t),
+        // every second shop also counts its box now and then
+        () => run % 2 ? go('/days/' + add(t, -r(3)), { [pick(['open', 'count'])]: pick(['', '500', '12.5']) }, t) : [200],
+      ][r(7)]();
+      assert([200, 400, 404, 409].includes(status));
+    }
+    const a = report(S, first, t), plus = (l, f) => l.reduce((s, x) => s + f(x), 0), kept = pay => plus(S.bills.filter(b => b.pay == pay && !b.void), total), where = 'shop ' + run;
+    assert.deepEqual([a.cash, a.upi, a.spend], [kept('Cash'), kept('UPI'), plus(S.spend, x => x.amt)], where);
+    assert.equal(plus(a.customers, c => c.Cash + c.UPI), a.sales, where); assert.equal(plus(a.groups, x => x[1]), a.spend, where);
+    if (run % 2 == 0) assert.equal(day(S, t).expected, 100000000 + kept('Cash') - plus(S.spend.filter(x => x.from == 'drawer'), x => x.amt), where + ', cash in the box');
+    assert.deepEqual(report(fromBackup(toBackup(S, t)).S, first, t), a, where + ', after a backup');
+  }
 });
 test('spending and daily cash', () => {
   const [S, go] = shop(), sp = { cat: 'Rent', amt: '6000', date: T, from: 'bank', who: '', note: '' };

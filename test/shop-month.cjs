@@ -210,7 +210,10 @@ test('three years of orders stay quick', async () => {
 
 (async () => {
   await new Promise(r => srv.listen(0, r)); U = `http://localhost:${srv.address().port}/`; b = await chromium.launch(); if (out) fs.mkdirSync(out, { recursive: true });
-  await Promise.all(names.map(async ([name, f]) => { const t = Date.now(); try { await f(); console.log(`ok     ${name} (${Date.now() - t} ms)`); } catch (e) { bad.push(name); console.log(`NOT OK ${name}\n    ${e.stack.split('\n').filter(l => !/node_modules|node:/.test(l)).slice(0, 30).join('\n    ')}`); } }));
+  const run = async ([name, f]) => { const t = Date.now(); try { await f(); console.log(`ok     ${name} (${Date.now() - t} ms)`); } catch (e) { bad.push(name); console.log(`NOT OK ${name}\n    ${e.stack.split('\n').filter(l => !/node_modules|node:/.test(l)).slice(0, 30).join('\n    ')}`); } };
+  // this one measures speed, so it runs alone: beside the others it measured how busy the computer was
+  const speed = names.filter(([n]) => n.endsWith('stay quick'));
+  await Promise.all(names.filter(n => !speed.includes(n)).map(run)); for (const n of speed) await run(n);
   if (errs.length) { bad.push('errors'); console.log('page errors:', [...new Set(errs)]); }
   console.log(`${names.length - bad.length} of ${names.length} passed`); await b.close(); srv.close(); fs.rmSync(dir, { recursive: true }); process.exit(bad.length ? 1 : 0);
 })();

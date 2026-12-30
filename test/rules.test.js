@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import A from 'node:assert/strict';
-import { amount, checkOrder, checkSpend, day, parse, range, report, todayIn, wa } from '../public/rules.js';
+import { amount, billText, checkOrder, checkSpend, day, money, parse, range, readyText, report, signed, todayIn, wa } from '../public/rules.js';
 
 const o = (no, p, x) => ({ no, who: 'C' + no, tel: '', items: [{ s: 'Shirt, iron', q: 1, p }], date: '2026-03-01', ...x });
 const S = {
@@ -39,6 +39,19 @@ test('money given back counts on the day it is given back', () => {
 test('customers match by phone, else by name', () => {
   const p = { pay: 'Cash', paidOn: '2026-03-10' }, c = report({ days: {}, spend: [], bills: [o(1, 100, { ...p, who: 'Meena', tel: '9876543210' }), o(2, 100, { ...p, who: 'Meena K', tel: '9876543210' }), o(3, 100, { ...p, who: 'Ravi' }), o(4, 100, { ...p, who: 'ravi' }), o(5, 100, { ...p, who: 'Meena' })] }, '2026-03-01', '2026-03-31').customers;
   A.deepEqual(c.map(x => x.n).sort(), [1, 2, 2]);
+});
+test('the customer list has the first and last day, and who paid most comes first', () => {
+  const at = (no, p, paidOn, pay = 'Cash') => o(no, p, { pay, paidOn }), r = report({ days: {}, spend: [{ date: '2026-03-02', cat: 'Tea', who: '', amt: 100, from: 'bank' }, { date: '2026-03-03', cat: 'Rent', who: '', amt: 900, from: 'bank' }, { date: '2026-03-04', cat: 'Tea', who: '', amt: 200, from: 'bank' }],
+    bills: [at(1, 100, '2026-03-01'), at(2, 300, '2026-03-31', 'UPI'), at(3, 200, '2026-03-15'), at(4, 9000, '2026-02-28'), at(5, 9000, '2026-04-01')] }, '2026-03-01', '2026-03-31');
+  A.deepEqual(r.customers, [{ who: 'C2', n: 1, Cash: 0, UPI: 300 }, { who: 'C3', n: 1, Cash: 200, UPI: 0 }, { who: 'C1', n: 1, Cash: 100, UPI: 0 }]);
+  A.deepEqual(r.groups, [['Rent', 900], ['Tea', 300]]);
+});
+test('the bill and the messages say the right amounts', () => {
+  const b = { no: 7, who: 'Meena', tel: '', date: '2026-03-01', items: [{ s: 'Shirt, iron', q: 3, p: 2000 }, { s: 'Clothes by kg, wash', q: 2500, p: 8050, u: 'kg' }] }, line = t => t.replaceAll('\u00a0', ' ').split('\n');
+  A.deepEqual(line(billText(b)), ['Foldr bill no. 7', '1 March 2026', 'Customer: Meena', '', 'Shirt, iron: 3 x ₹20 = ₹60', 'Clothes by kg, wash: 2.5 kg x ₹80.50 = ₹201.25', '', 'Total: ₹261.25', 'To pay when collecting', 'Thank you!']);
+  const p = line(billText({ ...b, pay: 'UPI', paidOn: '2026-03-04' }, 'https://x/1')); A.equal(p[1], '4 March 2026'); A.deepEqual(p.slice(-3), ['Paid by UPI', 'See your bill: https://x/1', 'Thank you!']);
+  A.match(readyText(b), /Order no\. 7\. Please pay ₹261\.25 when you collect\./); A.match(readyText({ ...b, pay: 'Cash' }), /It is already paid\./);
+  A.deepEqual([500, -500, 0, null].map(signed), ['+' + money(500), money(-500), money(0), 'Not counted']);
 });
 test('weeks, months, and the shop clock', () => {
   A.deepEqual(range('week', '2026-03-01'), ['2026-02-23', '2026-03-01']); // a Sunday ends its week
