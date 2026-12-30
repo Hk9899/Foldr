@@ -25,6 +25,7 @@ jobs:
         env: { TEST_DATABASE_URL: "postgres://postgres:test@localhost/a" }
       - run: node test/one-phone.cjs
       - run: node test/shop-month.cjs
+      - run: node test/worst-case.cjs
       - run: node test/phone.cjs
         env: { DATABASE_URL: "postgres://postgres:test@localhost/b" }
   android:

@@ -42,6 +42,7 @@ Cancelling a paid order takes the money off on the day it is cancelled, so a day
 GitHub runs all of these and builds the app on every push (`.github/workflows/tests.yml`). That build uses a throwaway key; the file for the phone is made with the real key, which is not on GitHub.
 - `node test/one-phone.cjs` with Playwright uses the one-phone app in a phone-size browser.
 - `node test/shop-month.cjs` with Playwright runs twelve shop days in the one-phone app and checks every total.
+- `node test/worst-case.cjs` with Playwright fills the app with very long names, big amounts, large text and no records, and looks for text that is cut off.
 - `TEST_DATABASE_URL=postgres://... npm test` with an empty database.
 - `DATABASE_URL=postgres://... node test/phone.cjs` with an empty database and Playwright. It uses the app in a phone-size browser.
 

@@ -9,7 +9,9 @@
  --f1:16px;--f2:18px;--f3:22px;--f4:30px;--f5:58px;
  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;
  --r:18px;--sheet:28px;--round:99px;--tap:48px;--go:62px;--nav:66px;
- --under:env(safe-area-inset-bottom)}
+ --under:env(safe-area-inset-bottom);--ease:cubic-bezier(.23,1,.32,1)}
+/* a big amount or name gets smaller when it is long (--n letters), so it stays whole */
+.fit{font-size:min(var(--most),calc(var(--of,150vw)/var(--n)))!important}
 body{--w:640px;--pad:max(16px,calc(50vw - var(--w)/2))}[data-v=reports]{--w:960px}
 html{scroll-padding:84px 0 164px}
 *{box-sizing:border-box;min-width:0}
@@ -83,7 +85,7 @@ nav [aria-current]{color:var(--ink);font-weight:750}nav [aria-current] .ic{backg
 /* one key for each kind of clothes; the whole key adds one, so minus stays away from its middle */
 #bPics{display:grid;grid-template-columns:1fr 1fr;gap:10px}#bPics>div{position:relative}
 #bPics .pc{display:grid;grid-template-columns:30px 1fr auto;align-items:center;align-content:center;gap:0 var(--s2);width:100%;height:80px;padding:var(--s1) var(--s3);text-align:left}.pc .ic{width:30px;height:30px;grid-row:1/3}.pc span{grid-row:1/3}
-.pc::after{content:'+';content:'+' / '';grid-row:1/3;font-size:26px;font-weight:500;color:var(--soft)}#bPics .on .pc{background:var(--sky)}.on .pc::after{display:none}.on .pc span{grid-row:1}
+.pc::after{content:'+';content:'+' / '';grid-row:1/3;font-size:26px;font-weight:500;color:var(--soft)}#bPics .on .pc{background:var(--sky);padding-right:52px}.on .pc::after{display:none}.on .pc span{grid-row:1}
 .pc em{grid-column:2;font-style:normal;font-size:var(--f3);line-height:1.1;font-weight:750;white-space:nowrap}
 #bPics .less1{position:absolute;right:6px;top:16px;width:46px;height:48px;padding:0;border-radius:14px;background:var(--white);font-size:28px;line-height:1}
 #bSum{margin:0;min-height:24px;font-weight:650}.s>h2:has(+#bPics+#bSum:not(:empty)){display:none}#bSum{order:-1}#bSum:empty{display:none}.s>label{order:-2}
@@ -101,19 +103,19 @@ nav [aria-current]{color:var(--ink);font-weight:750}nav [aria-current] .ic{backg
 /* lists: a line for each order or entry, the amount always at the right */
 #bFound{justify-content:space-between;margin:var(--s3) 0}#bDay{margin:0 0 var(--s3)}#bDay button{flex:1}#bDone{width:100%;margin-top:var(--s5)}
 li{display:grid;grid-template-columns:1fr auto;gap:2px var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--line);align-items:center}
-li>b,.no b,li small,.sky h2,.tag p,#cust td:first-child,#recs td{overflow-wrap:anywhere}
+li>b,.no b,li small,.sky h2,.tag p,.bar span,#dSpent span,#cust td:first-child,#recs td{overflow-wrap:anywhere}
 #bList .group{display:block;padding:var(--s4) 0 0;border:0}.group:first-child{padding-top:0!important}.group h2{margin:0;font-size:var(--f2)}
 .ticket{position:relative}.ticket .no{background:none;padding:0;text-align:left;border-radius:0}.no b,.no small{display:block}.no b{font-size:20px}.ticket .no::after{content:'';position:absolute;inset:0 -8px;border-radius:var(--r)}.ticket:has(.no:active){background:var(--tint)}.ticket .no:focus-visible{outline:0}.ticket .no:focus-visible::after{outline:3px solid var(--ink);outline-offset:-3px}
 .at{text-align:right}.at>*{display:block}.at b{font-size:20px}.late .at{color:var(--alert);font-weight:700}
 .rdy{position:relative;z-index:1;grid-column:1/-1}a.rdy{display:grid;place-items:center;min-height:var(--tap);margin:var(--s1) 0;border-radius:var(--r);background:var(--tint);color:var(--ink);font-weight:650;text-decoration:none}
 /* the one to do now: a big name and the one orange button */
-.now{border:0;padding-top:0;gap:var(--s3)}.now .no b{font-size:34px;line-height:1.1;font-weight:700}.now .no small{font-size:var(--f2);color:var(--ink);margin-top:var(--s1)}.now .at{align-self:start;padding-top:var(--s2);font-weight:700}
+.now{border:0;padding-top:0;gap:var(--s3)}.now .no b{--most:34px;--of:115vw;line-height:1.1;font-weight:700}.now .no small{font-size:var(--f2);color:var(--ink);margin-top:var(--s1)}.now .at{align-self:start;padding-top:var(--s2);font-weight:700}
 #bills-list:has(.now) .foot .go{background:var(--tint);font-size:var(--f2);min-height:56px}
 .none{display:grid;grid-template-columns:1fr;justify-items:center;text-align:center;gap:var(--s1);padding:56px var(--s4);border:0;color:var(--soft)}.none .ic{width:64px;height:64px;color:var(--ink);stroke-width:1.1;margin-bottom:var(--s2)}.none .f{fill:var(--tint)}.none b{color:var(--ink)}
 .right{color:var(--ok);font-weight:700}.void{text-decoration:line-through;color:var(--soft)}
 
 /* one order, and the bill a customer opens */
-#bill .sky h2{font-size:38px;margin:0}.sky>p{margin:0 0 var(--s4)}.tag h1{font-size:var(--f4);margin:0 0 var(--s1)}.tag p{margin:var(--s2) 0 0}
+#bill .sky h2{--most:38px;margin:0}.sky>p{margin:0 0 var(--s4)}.tag h1{font-size:var(--f4);margin:0 0 var(--s1)}.tag p{margin:var(--s2) 0 0}
 .mark{display:flex;align-items:center;gap:var(--s3);font-weight:750}.page{max-width:560px;margin:var(--s5) auto 0;flex:none;min-height:0;border-radius:var(--sheet);padding-bottom:var(--s5)}body:has(.page){--pad:20px}
 .tag th,.tag td{white-space:normal}.tag tfoot td{font-size:var(--f3);font-weight:700;border:0;vertical-align:middle}.tag tfoot td:last-child{font-size:clamp(28px,12vw,52px);line-height:1.1;font-weight:750}
 .act{margin-top:var(--s5);align-items:stretch;gap:10px}.act a,.act button{flex:1 1 40%;display:flex;align-items:center;justify-content:center;gap:var(--s2);text-align:center;text-wrap:balance;color:var(--ink);border-radius:var(--r);min-height:56px;padding:var(--s2) var(--s3);text-decoration:none}
@@ -121,19 +123,19 @@ li>b,.no b,li small,.sky h2,.tag p,#cust td:first-child,#recs td{overflow-wrap:a
 .act p{flex-basis:100%;margin:0}.act .rest{flex-basis:100%;align-items:stretch}
 
 /* spending */
-#sTitle{font-size:36px}#rTitle{font-size:24px}#sTitle small{color:var(--ink)}#spending .sheet{display:grid;align-content:start}.top.step h2 small,.sky h2 small{color:var(--ink);font-weight:500}
+#sTitle{font-size:36px}#sTitle .fit{--most:36px;--of:95vw;white-space:nowrap}#rTitle{font-size:24px}#sTitle small{color:var(--ink)}#spending .sheet{display:grid;align-content:start}.top.step h2 small,.sky h2 small{color:var(--ink);font-weight:500}
 #list li:not(.none){position:relative;grid-template-columns:28px 1fr auto 20px}#list li>button{grid-column:4;grid-row:1/3;padding:0;border:0;background:none}#list li>button::after{content:'';position:absolute;inset:0 -8px;border-radius:var(--r)}#list li>button .ic{width:20px;display:block;color:var(--soft)}#list li:has(button:active){background:var(--tint)}
 #list li:not(.none)>.ic{grid-row:1/3;width:28px;height:28px}#list li>small{grid-column:2/4}
 #undo:not(:empty){padding:var(--s2) var(--s2) var(--s2) var(--s4);margin-bottom:var(--s3);justify-content:space-between;background:var(--tint);border-radius:var(--r)}#undo button{background:var(--white)}#fDel{background:none;color:var(--alert);justify-self:start;padding-inline:0}
 
 /* the cash box: the answer in the sky, the sum on the paper, then the count */
-#daily .step h2{font-size:var(--f3)}.sky .hero{margin:var(--s3) 0 var(--s2);line-height:1.2}.hero b{display:block;font-size:clamp(36px,15vw,var(--f5));line-height:1.05;font-weight:750;white-space:nowrap}
+#daily .step h2{font-size:var(--f3)}.sky .hero{margin:var(--s3) 0 var(--s2);line-height:1.2}.hero b{display:block;--most:min(15vw,var(--f5));--of:130vw;line-height:1.05;font-weight:750;white-space:nowrap}
 #tag:not([hidden]) .sheet{flex:none;padding-bottom:var(--s5)}#tag:not([hidden])+.sheet{border-radius:0;padding-top:0}
-.sum2>*{display:grid;grid-template-columns:20px 1fr auto;gap:var(--s1) var(--s2);align-items:center;padding:var(--s3) 0;border-bottom:1px solid var(--line)}
+.sum2>*{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:var(--s1) var(--s2);align-items:center;padding:var(--s3) 0;border-bottom:1px solid var(--line)}
 .sum2>:first-child{grid-template-columns:1fr 124px;padding-top:0}.sum2 small{display:block}.sum2 b{font-size:20px}
 .sum2 input{text-align:right;font-weight:700;font-size:var(--f3)}
 .sum2 i{font-style:normal;font-size:var(--f3);font-weight:700;line-height:1}.sum2 .ok{color:var(--ok)}.sum2 .bad{color:var(--alert)}
-#dSpent{grid-column:2/-1}#dSpent:empty{display:none}#dSpent b{white-space:nowrap;font-size:inherit}#dSpent li{display:flex;justify-content:space-between;gap:var(--s4);padding:2px 0;border:0;color:var(--soft)}
+#dSpent{grid-column:2/-1}#dSpent:empty{display:none}#dSpent b{flex:none;font-size:inherit}#dSpent li{display:flex;justify-content:space-between;gap:var(--s4);padding:2px 0;border:0;color:var(--soft)}
 #dAdd{display:flex;align-items:center;justify-content:center;gap:var(--s2);width:100%;min-height:56px;margin-bottom:var(--s5)}
 #mRows a{display:grid;grid-template-columns:1fr auto 18px;align-items:center;gap:var(--s2);min-height:52px;padding:var(--s2) 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}#mRows small{display:block}#mRows .ic{width:18px;color:var(--soft)}#mRows b{font-size:20px}#daily h2{margin-bottom:var(--s1)}
 .night{margin-top:var(--s5);padding:var(--s4);border-radius:var(--r);background:var(--tint);display:grid;gap:var(--s3)}.night label{display:grid;gap:var(--s2);font-weight:700;font-size:var(--f3)}.night small{color:var(--ink)}
@@ -171,10 +173,10 @@ th:first-child,td:first-child{text-align:left}th{font-size:var(--f1);font-weight
 @media(min-width:821px){#reports .two{grid-template-columns:1fr 1fr}}
 /* a short phone: smaller clothes on the line, so the keys and the next step are in view */
 @media(max-height:700px){.line{max-height:92px}#bPics .pc{height:68px}#bPics .less1{top:10px}#bLine{padding-bottom:0}#bForm .sheet{gap:var(--s3)}}
-@media(max-width:350px){#hT{font-size:var(--f3)}#bKind+.pick button{display:grid;min-height:64px}#bPics .pc{padding-inline:var(--s2);gap:0 6px;grid-template-columns:24px 1fr auto}.pc .ic{width:24px}#bPics .less1{width:44px;right:4px}.now .no b{font-size:28px}}
+@media(max-width:350px){#hT{font-size:var(--f3)}#bKind+.pick button{display:grid;min-height:64px}#bPics .pc{padding-inline:var(--s2);gap:0 6px;grid-template-columns:24px 1fr auto}.pc .ic{width:24px}#bPics .on .pc{padding-right:50px}#bPics .less1{width:44px;right:4px}.now .no b{--most:28px}}
 @media(max-width:480px){
  /* report rows become small cards, so no amount is cut off on a phone */
- .tag table,.tag tbody,.tag tfoot{display:block}.tag thead{display:none}.tag tr{display:grid;grid-template-columns:auto 1fr auto;border-bottom:1px solid var(--line);padding:8px 0}.tag tbody td{padding:0 6px 0 0}.tag tbody td:last-child{grid-area:1/3/3;align-self:center;padding:0;font-weight:700;font-size:var(--f2)}.tag tfoot tr{grid-template-columns:auto 1fr;border:0}.tag tr>*{border:0}.tag tfoot td{padding-inline:0}.tag tbody td:first-child{grid-area:1/1/2/3;font-weight:700}.tag tbody td:nth-child(3){text-align:left;white-space:normal}.tag tbody td:nth-child(3)::before{content:'× '}.tag tfoot td:last-child{text-align:right}
+ .tag table,.tag tbody,.tag tfoot{display:block}.tag thead{display:none}.tag tr{display:grid;grid-template-columns:auto 1fr auto;border-bottom:1px solid var(--line);padding:8px 0}.tag tbody td{padding:0 6px 0 0}.tag tbody td:last-child{grid-area:1/3/3;align-self:center;padding:0;font-weight:700;font-size:var(--f2)}.tag tfoot tr{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;border:0}.tag tr>*{border:0}.tag tfoot td{padding-inline:0}.tag tbody td:first-child{grid-area:1/1/2/3;font-weight:700}.tag tbody td:nth-child(3){text-align:left;white-space:normal}.tag tbody td:nth-child(3)::before{content:'× '}.tag tfoot td:last-child{text-align:right}
  .scroll thead{display:none}.scroll table,.scroll tbody,.scroll tfoot{display:block}.scroll tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;padding:12px 0;border-bottom:1px solid var(--line)}.scroll td{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding:0;border:0}.scroll td:first-child{grid-column:1/-1;font-weight:700}.scroll td::before{color:var(--soft);font-weight:500}
  #cust td:nth-child(2)::before{content:'Orders'}
  #cust td:nth-child(3)::before{content:'Cash'}
@@ -190,7 +192,7 @@ th:first-child,td:first-child{text-align:left}th{font-size:var(--f1);font-weight
  #foot td:nth-child(5)::before{content:'Left'}
  #box tr{grid-template-columns:1fr}#box td:last-child{font-weight:700}#box .right{color:var(--ok)}#box td[data-l]::before{content:attr(data-l)}
  /* a closed line is only the name and the result */
- .scroll tr:has(.day){position:relative;padding:2px 30px 2px 0}.scroll .open:has(.day){padding-bottom:12px}.scroll .day{display:flex;align-items:center;min-height:44px}.scroll .day::before{content:'';position:absolute;inset:0}.day:focus-visible::before{outline:3px solid var(--ink);outline-offset:-2px;border-radius:8px}
+ .scroll tr:has(.day){position:relative;padding:2px 30px 2px 0}.scroll .open:has(.day){padding-bottom:12px}.scroll :is(.day,.none td){white-space:normal;text-align:left;overflow-wrap:anywhere}.scroll .day{display:flex;align-items:center;min-height:44px}.scroll .day::before{content:'';position:absolute;inset:0}.day:focus-visible::before{outline:3px solid var(--ink);outline-offset:-2px;border-radius:8px}
  .scroll .day::after{content:'';position:absolute;right:8px;top:18px;width:8px;height:8px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg)}.scroll .open .day::after{top:23px;transform:rotate(225deg)}
  #reports .scroll tr:has(.day):not(.open){grid-template-columns:1fr auto;align-items:center}.scroll tr:has(.day):not(.open)>td{grid-column:auto}.scroll tr:has(.day):not(.open)>:not(:first-child,:last-child){display:none}.scroll tr:has(.day):not(.open)>:last-child::before{display:none}
 }

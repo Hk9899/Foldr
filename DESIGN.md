@@ -13,6 +13,14 @@ All values are variables at the top of `public/style.css`. Use them; do not writ
 `public/line.js` draws it: `clothesLine([{ k: 'shirt', n: 8 }], { rows, fresh })`. One picture for each piece, every kind at least once, and a card like "+5" for what does not fit. A kg bag shows its weight. New kinds of clothes need a shape in `SHAPE` and a picture `#i-…` in `index.html`. The line is decoration for screen readers; the same clothes always stand beside it in words.
 On the new order screen its height never changes, so the keys do not move under a finger.
 
+## Movement and touch
+`public/feel.css` and `public/feel.js`, begun by the owner. They only watch the screen and never touch records.
+- A screen slides in from the side it lies on, 200 ms, `--ease`. The big button at the bottom never moves. Nothing else on a screen moves by itself, except a new piece on the line and the message.
+- Whatever can be tapped changes while the finger is down: big buttons also shrink to 96%. A button with a stretched touch area must not shrink, or the tap misses.
+- In the Android app a tap gives a small tick (`Phone.tap`). The phone's own touch vibration setting decides.
+- With "remove animations" on in the phone, screens fade and do not slide.
+- A name or amount that can be long and is shown big gets `.fit`: it becomes smaller and stays whole.
+
 ## Logo
 A letter F made from one folded cloth. `logo.svg` is the master.
 - Always on its sky square, never recoloured, never stretched, not under 24 px. Next to it "Foldr" in Gabarito 750.
@@ -32,6 +40,7 @@ A letter F made from one folded cloth. `logo.svg` is the master.
 | Text size | `--f1` 16, `--f2` 18, `--f3` 22, `--f4` 30, `--f5` 58 | Hint, normal, heading, result, the one big number. Nothing under 16 |
 | Gap | `--s1` 4, `--s2` 8, `--s3` 12, `--s4` 16, `--s5` 24 | `--s4` in a row, `--s5` between parts |
 | Corner | `--r` 18, `--sheet` 28 | Boxes and buttons; the paper |
+| Movement | `--ease` | Every movement |
 | Height | `--tap` 48, `--go` 62 | Smallest button; the next step. Never under 44 |
 
 ## Screens

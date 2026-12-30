@@ -4,9 +4,9 @@ A shop app for a small washing and ironing business in India: orders, bills, dai
 
 ## Where things stand
 - What the client uses is an **Android app file on one phone**. No website and no monthly cost: that was decided, do not bring back hosting. The many-phones version (`app.js`, `db.js`, `render-online.yaml`) is kept but not in use.
-- The newest code is on the branch `claude/clothes-line`. `main` is still 1.11. Ask before merging to `main`: the owner and the client have not yet said they like the 1.20 look.
-- The version is 1.(number of commits), so make one commit for each release. The last file given out is Foldr-1.20.apk; the commit that added this file used up 1.21, so the next is 1.22.
-- Not yet tried on a real phone: the 1.20 look, "Lock Foldr", automatic backup.
+- The newest code is on the branch `claude/phone-feel`. `main` is still 1.11. Ask before merging to `main`: the owner and the client have not yet said they like the look.
+- The version is 1.(number of commits), so make one commit for each release. The last file given out is Foldr-1.22.apk. There is no 1.21 file.
+- Not yet tried on a real phone: the clothes line look, the vibration on a tap (1.22), "Lock Foldr", automatic backup.
 
 ## Decisions, do not undo without asking
 - The people using it have little computer knowledge: everyday words, few boxes, phone size first.
@@ -22,6 +22,12 @@ A shop app for a small washing and ironing business in India: orders, bills, dai
 - Every change rewrites all records (`phone/store.js`); it gets slow with many thousands of orders.
 - `public/main.js` holds all screens, and the order rules exist twice (`app.js`, `phone/shop.js`): change both.
 - Pay later and part payment are not built; it was never confirmed that the shop gives credit.
+
+## Skills
+In `.claude/skills`, from github.com/emilkowalski/skills (MIT). `DESIGN.md` wins where they differ.
+- `mobile-native`: a web page that should feel like a phone app.
+- `break-ui`: the hardest names, amounts and empty lists. `test/worst-case.cjs` keeps what it found.
+- `improve-animations`: use its `review` after any change to movement.
 
 ## The signing key
 - It is two files, `foldr.jks` and `password.txt`, kept outside this folder. Ask the owner where.

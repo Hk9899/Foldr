@@ -9,11 +9,13 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.provider.DocumentsContract;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -67,7 +69,10 @@ public class Main extends Activity {
         return true;
       }
     });
+    web.setBackgroundColor(0xFFA9DBF5); // the sky, so opening does not flash white
     setContentView(web);
+    // the phone's own bar at the bottom is white like ours; 0x10 is dark buttons on it, which exists since Android 8
+    if (Build.VERSION.SDK_INT >= 26) { getWindow().setNavigationBarColor(0xFFFFFFFF); View v = getWindow().getDecorView(); v.setSystemUiVisibility(v.getSystemUiVisibility() | 0x10); }
     web.loadUrl(HOME);
   }
 
@@ -161,6 +166,8 @@ public class Main extends Activity {
 
   /** What the screens may ask the phone to do. */
   class Phone {
+    // a small tick under the finger; the phone's own setting for touch vibration decides if it is felt
+    @JavascriptInterface public void tap() { runOnUiThread(new Runnable() { public void run() { web.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); } }); }
     @JavascriptInterface public boolean hasLock() { return locked(); }
     // false when the phone itself has no fingerprint, PIN or pattern
     @JavascriptInterface public boolean setLock(boolean on) {

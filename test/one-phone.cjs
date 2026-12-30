@@ -48,9 +48,9 @@ const Q = '.item label:nth-of-type(1) input', P = '.item label:nth-of-type(2) in
     const [i] = await phone({ userAgent: devices['iPhone 14'].userAgent }); await has(i, '#wait', 'Add to Home Screen'); A(await i.isHidden('#bNew')); await pic(i, '4-iphone-first');
     // inside the Android app: files, copy and print go to the phone
     const ac = await b.newContext({ ...devices['Pixel 7'], viewport: { width: 390, height: 844 } }), a = await ac.newPage(); a.setDefaultTimeout(6000); a.on('pageerror', e => errs.push(e.message)); a.on('console', m => m.type() == 'error' && errs.push(m.text()));
-    await a.addInitScript(() => { window.got = []; window.say = 'ok'; window.Phone = { save: (...x) => { got.push(x); setTimeout(() => phoneSaved(say)); }, copy: x => { got.push(['copy', x]); }, print: x => { got.push([x]); }, hasLock: () => window.locked ?? false, setLock: on => on && !window.pin ? false : (window.locked = on, true) }; });
+    await a.addInitScript(() => { window.got = []; window.say = 'ok'; window.Phone = { tap: () => { window.taps = (window.taps ?? 0) + 1; }, save: (...x) => { got.push(x); setTimeout(() => phoneSaved(say)); }, copy: x => { got.push(['copy', x]); }, print: x => { got.push([x]); }, hasLock: () => window.locked ?? false, setLock: on => on && !window.pin ? false : (window.locked = on, true) }; });
     await a.goto(U); await a.waitForSelector('#bNew:visible'); A(await a.isHidden('#put')); A.equal(await a.evaluate(() => navigator.serviceWorker.getRegistrations().then(l => l.length)), 0);
-    await order(a, 'Divya', '2', '30'); await a.click('#bill [data-more]'); await a.click('#bill [data-c]'); await has(a, '#bill [data-c]', 'Copied');
+    await order(a, 'Divya', '2', '30'); A(await a.evaluate(() => window.taps) >= 4, 'a tick on each tap'); await a.click('#bill [data-more]'); await a.click('#bill [data-c]'); await has(a, '#bill [data-c]', 'Copied');
     await a.evaluate(() => window.say = 'cancel'); await nav(a, 'settings').then(() => a.click('#safeSave')); await has(a, '#safeWhen', 'No backup yet');
     await a.evaluate(() => window.say = 'ok'); await nav(a, 'settings').then(() => a.click('#safeSave')); await has(a, '#safeWhen', 'today'); await has(a, '#safeSaid', 'Backup saved');
     // the lock needs the phone's own PIN first; a fault goes into the report, without names
