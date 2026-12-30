@@ -61,7 +61,7 @@ The bar is hidden while a form, an order or a search is open; then "Back" is at 
 | `#bPics .pc` | Count clothes | The whole key adds one. Minus stays away from the middle of the key |
 | `.seg` | Week or month | The chosen one is white with a line around it, with `aria-pressed` |
 | `input` | Typing | Wrong: `aria-invalid`, and a sentence under the box that says how to fix it |
-| `#msg` | One message | Says what happened, with one button. An "Undo" goes away after 6 seconds; a problem stays until it is read |
+| `#msg` | One message | Says what happened, with one button. An "Undo" goes away after 3 seconds; a problem stays until it is read |
 
 ## Words
 Everyday words, whole sentences, no computer words. A button says what it does: "These are ready", not "Update status".

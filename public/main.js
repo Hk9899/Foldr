@@ -35,7 +35,7 @@ if (window.visualViewport) { keypad(); visualViewport.addEventListener('resize',
 const NO_NET = 'No internet. Not saved. What you typed is still here.';
 let msgDo, msgT;
 // an offer to undo goes away by itself; a problem stays until it is read
-function say(t, label = 'OK', f) { clearTimeout(msgT); if (label == 'Undo') msgT = setTimeout(say, 6000, ''); $('msg').firstChild.textContent = t; $('msg').lastChild.textContent = label; msgDo = f; $('msg').hidden = !t; }
+function say(t, label = 'OK', f) { clearTimeout(msgT); if (label == 'Undo') msgT = setTimeout(say, 3000, ''); $('msg').firstChild.textContent = t; $('msg').lastChild.textContent = label; msgDo = f; $('msg').hidden = !t; }
 on('msg', e => { if (e.target.tagName == 'BUTTON') { const f = msgDo; say(''); f?.(); } });
 
 async function call(method, path, data, keepalive) {
