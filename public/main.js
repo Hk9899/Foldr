@@ -134,8 +134,11 @@ function drawDaily() {
   $('dNext').disabled = cur >= today(); const r = day(S, cur);
   $('dHint').textContent = !last ? 'Count it before the first customer.' : S.days[last].count != null && last == add(cur, -1) ? 'Filled in from the last count. Change it if you took money out.' : 'Worked out from the last count and the cash since then. Change it if it is not right.';
   for (const f of F) { $(f).value = short(r[f]); $(f).removeAttribute('aria-invalid'); }
-  const l = S.spend.filter(x => x.date == cur && x.from == 'drawer');
-  $('dSpent').innerHTML = l.map(x => `<li><span>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}${x.note ? '. ' + esc(x.note) : ''}</span><b>${money(x.amt)}</b></li>`).join('');
+  for (const [i, from] of [['dSpent', 'drawer'], ['uSpent', 'bank']]) $(i).innerHTML = S.spend.filter(x => x.date == cur && x.from == from).map(x => `<li><span>${esc(x.cat)}${x.who ? ', ' + esc(x.who) : ''}${x.note ? '. ' + esc(x.note) : ''}</span><b>${money(x.amt)}</b></li>`).join('');
+  // UPI stands apart from the box: it is never counted at night, so it has no "missing" or "extra"
+  const left = r.upi - r.bank;
+  $('uIn').textContent = money(r.upi + r.backUpi); $('uBackL').hidden = !r.backUpi; $('uBack').textContent = money(r.backUpi); $('uOut').textContent = money(r.bank);
+  $('uLeftT').textContent = left < 0 ? 'More paid than came in' : cur == today() ? 'UPI left from today' : 'UPI left from this day'; $('uLeft').textContent = money(Math.abs(left)); $('uLeft').className = left < 0 ? 'short' : '';
   $('dErr').hidden = true; drawTag();
 }
 function drawSpend() {
@@ -399,7 +402,7 @@ on('dTog', async () => { if (await send($('dTog'), 'PUT', '/daily', { on: !S.dai
 // a form opened from Daily cash goes back there
 let fromDaily = false;
 const shutSpend = () => { form(); openForm('spending', false); if (fromDaily) location.hash = 'daily'; };
-on('dAdd', () => { form(); $('fCat').value = 'Petrol'; pick($('fCat')); whoField(); $('fDate').value = cur; $('fFrom').value = 'drawer'; pick($('fFrom')); spendWas = spent(); fromDaily = true; location.hash = 'spending'; openForm('spending', true); });
+for (const [i, cat, from] of [['dAdd', 'Petrol', 'drawer'], ['uAdd', 'Salary', 'bank']]) on(i, () => { form(); $('fCat').value = cat; pick($('fCat')); whoField(); $('fDate').value = cur; $('fFrom').value = from; pick($('fFrom')); spendWas = spent(); fromDaily = true; location.hash = 'spending'; openForm('spending', true); });
 for (const i of ['fCat', 'fFrom']) on(i, () => mark($(i).nextElementSibling, ''), 'change');
 on('form', async e => {
   e.preventDefault();

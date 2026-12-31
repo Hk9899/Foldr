@@ -104,9 +104,9 @@ function boxStart(S, d) {
 export function day(S, d) {
   const r = S.days[d] || {};
   const open = r.open ?? boxStart(S, d), count = r.count ?? null;
-  const drawer = sum(S.spend.filter(x => x.date == d && x.from == 'drawer'), x => x.amt);
+  const [drawer, bank] = ['drawer', 'bank'].map(k => sum(S.spend.filter(x => x.date == d && x.from == k), x => x.amt));
   const cash = paid(S, d, 'Cash'), upi = paid(S, d, 'UPI'), expected = open + cash - drawer;
-  return { open, count, cash, upi, back: back(S, d, 'Cash'), drawer, expected, diff: count == null ? null : count - expected };
+  return { open, count, cash, upi, back: back(S, d, 'Cash'), backUpi: back(S, d, 'UPI'), drawer, bank, expected, diff: count == null ? null : count - expected };
 }
 export function report(S, a, b) {
   const items = S.spend.filter(x => x.date >= a && x.date <= b), rows = [], customers = {}, groups = {};

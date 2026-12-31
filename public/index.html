@@ -63,6 +63,13 @@
    <small id="dSaved" role="status">Saves as you type.</small>
   </div>
  </div>
+ <section class="sum2" id="dUpi" aria-labelledby="dUpiT">
+  <div><h2 id="dUpiT">UPI and bank</h2><small>This money is not in the cash box.</small></div>
+  <div><i class="ok">+</i><span>Customers paid by UPI</span><b id="uIn"></b></div>
+  <div id="uBackL" hidden><i class="bad">−</i><span>Given back, cancelled orders</span><b id="uBack"></b></div>
+  <div><i class="bad">−</i><span>You paid by UPI or bank</span><b id="uOut"></b><ul id="uSpent"></ul><button type="button" id="uAdd">Add UPI you paid</button></div>
+  <div class="t2"><i>=</i><span id="uLeftT"></span><b id="uLeft"></b></div>
+ </section>
 </div>
 <div id="spending" class="shut" hidden>
  <div class="top step"><button id="sPrev" aria-label="Previous month"><svg class="ic" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="sTitle"></h2><button id="sNext" aria-label="Next month"><svg class="ic" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
