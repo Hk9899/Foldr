@@ -72,7 +72,6 @@ public class Main extends Activity {
         return true;
       }
     });
-    web.setBackgroundColor(0xFFA9DBF5); // the sky, so opening does not flash white
     setContentView(web);
     // the phone's own bar at the bottom is white like ours; 0x10 is dark buttons on it, which exists since Android 8
     if (Build.VERSION.SDK_INT >= 26) { getWindow().setNavigationBarColor(0xFFFFFFFF); View v = getWindow().getDecorView(); v.setSystemUiVisibility(v.getSystemUiVisibility() | 0x10); }

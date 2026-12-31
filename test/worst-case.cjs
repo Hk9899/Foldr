@@ -45,9 +45,9 @@ const faults = () => {
     await Promise.all([p.waitForEvent('load'), tap('#safeYes')]); await p.waitForSelector('#bNew:visible'); await p.evaluate(() => document.fonts.ready); await look('to-do');
     if (data != 'empty') { await tap('#bList .no'); await look('order'); await tap('#bill [data-more]'); await look('order-more'); await tap('#bill [data-ed]'); await look('change-clothes'); await tap('[data-step="1"]'); await look('change-price'); await tap('[data-step="2"]'); await look('change-customer'); await load(); }
     await tap('#bTabs [data-t=ready]'); await look('give-back'); if (data != 'empty') { await tap('#bList .no'); await look('order-ready'); await tap('#bill [data-photo]'); await p.waitForSelector('#photo canvas:visible'); await p.click('#photoOk'); await tap('#bill [data-v]'); await p.waitForSelector('#sure:visible'); if (out) await p.screenshot({ path: `${out}/${name}-sure.png` }); await p.click('#sureNo'); await tap('#hm'); }
-    await tap('#bDone'); await look('collected'); await load(); await tap('#bLook'); await p.fill('#bFind', data == 'worst' ? '9876543210' : 'zzz'); await look('find'); await load();
-    await tap('nav a[href="#daily"]'); await look('money'); await tap('#mRows a[href="#spending"]'); await look('spending'); if (data == 'worst') { await tap('#list button'); await look('spending-change'); await tap('#hm'); }
-    await tap('#hm'); await tap('#mRows a[href="#reports"]'); for (const f of await p.$$('[data-fold][aria-expanded=false]')) await f.click(); for (const f of await p.$$('.day')) await f.click(); await look('reports'); await tap('#rWeek'); await look('reports-week');
+    await tap('#bTabs [data-t=collected]'); await look('collected'); await load(); await p.fill('#bFind', data == 'worst' ? '9876543210' : 'zzz'); await look('find'); await load();
+    await tap('nav a[href="#daily"]'); await look('cash'); await tap('nav a[href="#spending"]'); await look('spending'); if (data == 'worst') { await tap('#list button'); await look('spending-change'); await tap('#hm'); }
+    await tap('nav a[href="#reports"]'); for (const f of await p.$$('[data-fold][aria-expanded=false]')) await f.click(); for (const f of await p.$$('.day')) await f.click(); await look('reports'); await tap('#rWeek'); await look('reports-week');
     await c.close();
   };
   try {

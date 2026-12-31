@@ -13,7 +13,7 @@ const env = { ...process.env, PORT, APP_URL: U, BETTER_AUTH_SECRET: 'x'.repeat(4
   };
   const login = async p => { await p.goto(U); await p.fill('#lMail', 'owner@example.com'); await p.fill('#lPass', 'washandiron1'); await p.click('#login button'); await p.waitForSelector('#bNew:visible'); };
   const has = (p, s, t) => p.waitForFunction(([s, t]) => document.querySelector(s)?.innerText.includes(t), [s, t]);
-  const home = async p => { while (await p.isVisible('#hm')) { await p.click('#hm', { timeout: 500 }).catch(() => {}); await p.waitForTimeout(30); } await p.click('#bTabs [data-t=received]'); await p.waitForSelector('#bNew:visible'); }, nav = async (p, h) => { await home(p); if (h == 'settings') await p.click('#gear'); else if (h != 'bills') { await p.click('nav a[href="#daily"]'); if (h != 'daily') await p.locator(`#mRows a[href="#${h}"]`).first().click(); } await p.waitForSelector(`#${h}:visible`); };
+  const home = async p => { while (await p.isVisible('#hm')) { await p.click('#hm', { timeout: 500 }).catch(() => {}); await p.waitForTimeout(30); if (await p.isVisible('#sureYes')) await p.click('#sureYes'); } await p.click('nav a[href="#bills"]'); await p.waitForSelector('#bNew:visible'); }, nav = async (p, h) => { await home(p); await p.click(h == 'settings' ? '#gear' : `nav a[href="#${h}"]`); await p.waitForSelector(`#${h}:visible`); };
   const Q = '.item label:nth-of-type(1) input', P = '.item label:nth-of-type(2) input';
   const pic = async (p, n) => out && p.screenshot({ path: `${out}/${n}.png` });
   try {
@@ -56,7 +56,7 @@ const env = { ...process.env, PORT, APP_URL: U, BETTER_AUTH_SECRET: 'x'.repeat(4
     await nav(p, 'daily'); await p.fill('#open', '1000'); await p.fill('#count', '1025'); await has(p, '#tag', '₹10 missing'); await has(p, '#dSaved', 'Saved.'); await p.fill('#count', '1035'); await nav(p, 'reports'); await p.waitForTimeout(900);
     await p.reload(); await has(p, '#sum', 'Cash missing or extra'); await nav(p, 'daily'); A.equal(await p.inputValue('#count'), '1035'); await has(p, '#tag', 'All correct'); await pic(p, '4-daily-cash');
     await p.fill('#count', 'abc'); A(await p.isVisible('#dErr')); await p.fill('#count', '1035'); await has(p, '#dSaved', 'Saved.');
-    await nav(p, 'settings'); await p.click('#dTog'); await p.waitForSelector('#dTog[aria-checked=false]'); await nav(p, 'daily'); A(await p.isHidden('#tag')); await pic(p, '4-no-cash-box'); await nav(p, 'settings'); await p.click('#dTog'); await p.waitForSelector('#dTog[aria-checked=true]'); await nav(p, 'daily'); A(await p.isVisible('#tag'));
+    await nav(p, 'settings'); await p.click('#dTog'); await p.waitForSelector('#nDaily', { state: 'hidden' }); await pic(p, '4-no-cash-box'); await nav(p, 'settings'); await p.click('#dTog'); await p.waitForSelector('#nDaily:visible');
     // reports, older months, and the file
     await nav(p, 'reports'); const f = await p.innerText('#figs'); A(f.includes('₹60') && f.includes('₹25') && f.includes('₹35'), f); await pic(p, '6-reports');
     const [d] = await Promise.all([p.waitForEvent('download'), p.click('#rCsv')]); const csv = require('fs').readFileSync(await d.path(), 'utf8'); A(csv.includes('"Total","60.00","0.00","25.00","35.00","0.00"') && csv.includes('"Meena & <b>","1","60.00"'), csv);

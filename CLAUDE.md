@@ -4,9 +4,9 @@ A shop app for a small washing and ironing business in India: orders, bills, dai
 
 ## Where things stand
 - What the client uses is an **Android app file on one phone**. No website and no monthly cost: that was decided, do not bring back hosting. The many-phones version (`app.js`, `db.js`, `render-online.yaml`) is kept but not in use.
-- The newest code is on the branch `claude/cancel-and-bill`. `main` is still 1.11. Ask before merging to `main`: the owner and the client have not yet said they like the look.
-- The version is 1.(number of commits), so make one commit for each release. The last file given out is Foldr-1.27.apk. There is no 1.21, 1.25 or 1.26 file.
-- Not yet tried on a real phone: the clothes line look, the vibration on a tap (1.22), the photo bill (1.27), "Lock Foldr", automatic backup.
+- The newest code is on the branch `claude/four-buttons`. `main` is still 1.11. Ask before merging to `main`: the owner and the client have not yet said they like the look.
+- The version is 1.(number of commits), so make one commit for each release. The last file given out is Foldr-1.28.apk. There is no 1.21, 1.25 or 1.26 file.
+- Not yet tried on a real phone: the 1.28 screens, the vibration on a tap (1.22), the photo bill (1.27), "Lock Foldr", automatic backup.
 
 ## Decisions, do not undo without asking
 - The people using it have little computer knowledge: everyday words, few boxes, phone size first.
@@ -17,7 +17,8 @@ A shop app for a small washing and ironing business in India: orders, bills, dai
 - The "ready" message opens WhatsApp and the owner presses send. A photo bill goes through the phone's Share screen, because a WhatsApp link cannot carry a picture; the text bill stays beside it.
 - Cancelling asks first and has no Restore. Cancelled orders stand only in Reports. Each order in Give back has its own Cancel button.
 - Everyone who can open the app sees all screens; no owner PIN.
-- Looks already turned down: laundry tags (1.15), big colour buttons (1.16), dark pink on white (1.18), like WhatsApp.
+- Looks already turned down: laundry tags (1.15), big colour buttons (1.16), dark pink (1.18; "no pink"), like WhatsApp, the clothes line with three buttons (1.20 to 1.27; the client found it hard to understand).
+- Four buttons at the bottom: Orders, Cash, Spending, Reports. To do, Give back and Collected are tabs in Orders (asked for on 2026-12-31).
 
 ## Known and still open
 - Every change rewrites all records (`phone/store.js`); it gets slow with many thousands of orders.

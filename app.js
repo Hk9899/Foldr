@@ -136,7 +136,7 @@ app.route('/api', api);
 app.get('/b/:token', async c => {
   const { rows: [r] } = await db.query('select * from orders where token = $1', [c.req.param('token')]), b = r && bill(r);
   c.header('Cache-Control', 'no-store'); c.header('X-Robots-Tag', 'noindex');
-  return c.html(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Foldr bill</title><link rel="stylesheet" href="/style.css"></head><body><main class="sheet page">${b
+  return c.html(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Foldr bill</title><link rel="stylesheet" href="/style.css"></head><body><main class="in" style="max-width:520px;padding-top:24px">${b
     ? `<div class="wrap"><div class="tag"><h1 class="mark"><img class="logo" src="/icon-192.png" alt="">Foldr</h1><p>Order no. ${b.no}<br>Received ${nice(b.date)}<br><b>${esc(b.who)}</b></p>${billTable(b)}<p style="margin:14px 0 0"><b>${b.void ? 'This order was cancelled.' : b.st == 'received' ? 'Not ready yet. Promised for ' + nice(b.due) : b.st == 'ready' ? 'Ready to collect' : 'Collected on ' + nice(b.done)}</b>${b.void ? '' : '<br>' + (b.pay ? 'Paid by ' + b.pay : 'Not paid yet')}</p></div></div>`
     : '<h1>Bill not found</h1><p>Please ask the shop to send the link again.</p>'}</main></body></html>`, b ? 200 : 404);
 });
