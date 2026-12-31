@@ -40,7 +40,7 @@ A letter F made from one folded cloth: the dark part is folded over the orange p
 | `input` | Typing | Wrong: `aria-invalid`, and a sentence under the box that says how to fix it |
 | `#sure` | A question before something is lost: cancelling an order, or leaving a change or a spending that is not saved | The answer that changes nothing comes first |
 | `public/picture.js` | The bill as a photo | Drawn with the same colours. 1080 wide, as high as the order needs |
-| `#msg` | One message | Says what happened, with one button. An "Undo" goes away after 3 seconds; a problem stays until it is read |
+| `#msg` | One message | Says what happened, with one button. An "Undo" goes away after 3 seconds, the backup reminder after 6, and that one comes at most once a day; a problem stays until it is read |
 
 ## Movement and touch
 `public/feel.css` and `public/feel.js`, begun by the owner. They only watch the screen and never touch records.

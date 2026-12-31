@@ -35,7 +35,7 @@ if (window.visualViewport) { keypad(); visualViewport.addEventListener('resize',
 const NO_NET = 'No internet. Not saved. What you typed is still here.';
 let msgDo, msgT;
 // an offer to undo goes away by itself; a problem stays until it is read
-function say(t, label = 'OK', f) { clearTimeout(msgT); if (label == 'Undo') msgT = setTimeout(say, 3000, ''); $('msg').firstChild.textContent = t; $('msg').lastChild.textContent = label; msgDo = f; $('msg').hidden = !t; }
+function say(t, label = 'OK', f, ms = label == 'Undo' && 3000) { clearTimeout(msgT); if (ms) msgT = setTimeout(say, ms, ''); $('msg').firstChild.textContent = t; $('msg').lastChild.textContent = label; msgDo = f; $('msg').hidden = !t; }
 on('msg', e => { if (e.target.tagName == 'BUTTON') { const f = msgDo; say(''); f?.(); } });
 
 async function call(method, path, data, keepalive) {
@@ -478,7 +478,7 @@ on('sureYes', () => { $('sure').close(); sureDo(); });
 // after cancelling, the list is shown again without the order
 async function cancelOrder(no) {
   if (await send(null, 'POST', `/orders/${no}/void`, { void: true }) !== true) return;
-  shown == null ? drawBills() : shutBill(); say(`Order ${no} is cancelled.`); msgT = setTimeout(say, 3000, '');
+  shown == null ? drawBills() : shutBill(); say(`Order ${no} is cancelled.`, 'OK', null, 3000);
 }
 on('bills', async e => {
   const b = e.target.closest('button,a') || e.target, t = b.dataset, x = S.bills.find(x => x.no == (t.n ?? $('bill').dataset.no));

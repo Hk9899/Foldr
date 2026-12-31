@@ -96,10 +96,11 @@ if (canAuto) {
   document.addEventListener('visibilitychange', () => document.hidden && setTimeout(() => auto().catch(quiet), 500));
 }
 
-const { shop, backup, asked } = await use(['shop', 'backup', 'asked']).catch(() => ({}));
+const { shop, backup, asked, told } = await use(['shop', 'backup', 'asked', 'told']).catch(() => ({}));
 show().catch(() => {});
 const safe = () => { location.hash = 'settings'; };
-if (shop?.bills.length && !(backup > add(today(), -7))) say('Save a backup, so nothing is lost if the phone breaks.', 'Show me', safe);
+// a reminder, not a problem: once a day, and it goes away by itself
+if (shop?.bills.length && !(backup > add(today(), -7)) && told != today()) { say('Save a backup, so nothing is lost if the phone breaks.', 'Show me', safe, 6000); use(['told'], () => ({ put: { told: today() } })).catch(quiet); }
 // told once, when there is something to keep
-else if (canAuto && shop?.bills.length && !asked && !Phone.hasFolder()) { say('Foldr can save a backup by itself every day.', 'Show me', safe); use(['asked'], () => ({ put: { asked: true } })).catch(quiet); }
+else if (canAuto && shop?.bills.length && !asked && !Phone.hasFolder()) { say('Foldr can save a backup by itself every day.', 'Show me', safe, 6000); use(['asked'], () => ({ put: { asked: true } })).catch(quiet); }
 if (canAuto) showAuto().then(auto).catch(quiet);

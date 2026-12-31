@@ -30,6 +30,9 @@ const Q = '.item label:nth-of-type(1) input', P = '.item label:nth-of-type(2) in
     await p.waitForFunction(() => navigator.serviceWorker.controller); await p.close(); down = true;
     let q = await c.newPage(); q.setDefaultTimeout(6000); q.on('pageerror', e => errs.push(e.message)); await q.addInitScript(() => { navigator.canShare = undefined; });
     await q.goto(U); await has(q, '#bFigs', '₹80'); await has(q, '#msg', 'Save a backup'); await pic(q, '1-orders'); await q.click('#msg button'); await q.waitForSelector('#settings:visible');
+    // the reminder comes once a day and goes away by itself
+    await q.goto('about:blank'); await q.goto(U); await has(q, '#bFigs', '₹80'); await q.waitForTimeout(500); A(await q.isHidden('#msg'), 'reminded only once a day'); await q.evaluate(async () => { const { use } = await import('./store.js'); await use(['told'], () => ({ put: { told: '2026-01-01' } })); });
+    await q.goto('about:blank'); await q.goto(U); await has(q, '#msg', 'Save a backup'); await q.waitForSelector('#msg', { state: 'hidden', timeout: 9000 });
     await order(q, 'Offline', '1', '50'); await q.evaluate(() => document.fonts.ready); down = false;
     // a full phone says so, and keeps what was typed
     await q.evaluate(() => { const f = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function () { IDBObjectStore.prototype.put = f; throw new DOMException('full', 'QuotaExceededError'); }; });

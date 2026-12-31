@@ -5,7 +5,7 @@ A shop app for a small washing and ironing business in India: orders, bills, dai
 ## Where things stand
 - What the client uses is an **Android app file on one phone**. No website and no monthly cost: that was decided, do not bring back hosting. The many-phones version (`app.js`, `db.js`, `render-online.yaml`) is kept but not in use.
 - The newest code is on the branch `claude/four-buttons`. `main` is still 1.11. Ask before merging to `main`: the owner and the client have not yet said they like the look.
-- The version is 1.(number of commits), so make one commit for each release. The last file given out is Foldr-1.30.apk. There is no 1.21, 1.25 or 1.26 file.
+- The version is 1.(number of commits), so make one commit for each release. The last file given out is Foldr-1.31.apk. There is no 1.21, 1.25 or 1.26 file.
 - Not yet tried on a real phone: the 1.28 screens, the UPI part in Cash (1.30), the vibration on a tap (1.22), the photo bill (1.27) and its way straight into the customer's chat (1.29), "Lock Foldr", automatic backup.
 
 ## Decisions, do not undo without asking
