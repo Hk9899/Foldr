@@ -137,5 +137,6 @@ export function find(bills, text) {
   return bills.filter(b => b.who.toLowerCase().includes(q) || n && (String(b.no) == n || n.length > 3 && b.tel.includes(n))).sort((a, b) => (b.no == n) - (a.no == n) || b.no - a.no);
 }
 // opens the customer's chat when it is an Indian mobile number, otherwise WhatsApp asks who to send to
-export const wa = (b, msg) => `https://wa.me/${/^[6-9]\d{9}$/.test(b.tel) ? '91' + b.tel : ''}?text=${encodeURIComponent(msg)}`;
+export const waNo = b => /^[6-9]\d{9}$/.test(b.tel) ? '91' + b.tel : '';
+export const wa = (b, msg) => `https://wa.me/${waNo(b)}?text=${encodeURIComponent(msg)}`;
 export const billTable = b => `<table><thead><tr><th>Item<th>Qty<th>Price<th>Amount</thead><tbody>${b.items.map(x => `<tr><td>${esc(x.s)}<td>${qty(x)}<td>${money(x.p)}<td>${money(amount(x))}`).join('')}</tbody><tfoot><tr><td colspan="2">Total<td colspan="2">${money(total(b))}</tfoot></table>`;

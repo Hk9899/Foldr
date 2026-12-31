@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import A from 'node:assert/strict';
-import { amount, billText, checkOrder, checkSpend, day, money, parse, range, readyText, report, signed, todayIn, wa } from '../public/rules.js';
+import { amount, billText, checkOrder, checkSpend, day, money, parse, range, readyText, report, signed, todayIn, wa, waNo } from '../public/rules.js';
 
 const o = (no, p, x) => ({ no, who: 'C' + no, tel: '', items: [{ s: 'Shirt, iron', q: 1, p }], date: '2026-03-01', ...x });
 const S = {
@@ -65,6 +65,7 @@ test('money and weight', () => {
   A.deepEqual(['62.5', '62,50', '0', '', '1.234', '-1', 'abc', '1,000', '1,20,000.50', '1,2000', '12,34', '1,000,5'].map(parse), [6250, 6250, 0, null, undefined, undefined, undefined, 100000, 12000050, undefined, 1234, undefined]);
   A.match(wa({ tel: '9876543210' }, 'a&b'), /me\/919876543210\?text=a%26b$/);
   A.match(wa({ tel: '' }, 'x'), /me\/\?text=x$/);
+  A.deepEqual(['9876543210', '1234567890', ''].map(tel => waNo({ tel })), ['919876543210', '', '']);
 });
 test('wrong entries in every box', () => {
   const t = '2026-03-10', ok = { who: 'மீனா', tel: '9876543210', due: t, pay: '', items: [{ g: 'Shirt', v: 'Iron', q: '2', p: '20' }] };

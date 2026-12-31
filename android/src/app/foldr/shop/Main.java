@@ -184,8 +184,9 @@ public class Main extends Activity {
         if (!go(i, SAVE)) web.evaluateJavascript("phoneSaved('bad')", null);
       } });
     }
-    // the picture of a bill goes to the app that the owner picks on the phone's Share screen
-    @JavascriptInterface public void share(final String name, final String png) {
+    // The picture of a bill goes to the customer's chat. "jid" is not in WhatsApp's own guide: without a chat with that number yet, WhatsApp asks who to send to.
+    // Without a number, or without WhatsApp, the phone's Share screen opens. WhatsApp Business goes first, because a shop that has both uses it for customers.
+    @JavascriptInterface public void share(final String name, final String png, final String tel) {
       boolean ok = false; final File dir = Share.folder(Main.this), f = new File(dir, name);
       try {
         dir.mkdirs(); File[] old = dir.listFiles(); if (old != null) for (File o : old) o.delete();
@@ -197,6 +198,8 @@ public class Main extends Activity {
         if (!made) { Toast.makeText(Main.this, "The photo did not work. Send the bill as text.", Toast.LENGTH_LONG).show(); return; }
         Uri u = Uri.parse("content://app.foldr.shop.bills/" + Uri.encode(name));
         Intent i = new Intent(Intent.ACTION_SEND); i.setType("image/png"); i.putExtra(Intent.EXTRA_STREAM, u); i.setClipData(ClipData.newRawUri("", u)); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if (!tel.isEmpty()) for (String app : new String[] { "com.whatsapp.w4b", "com.whatsapp" })
+          try { startActivity(new Intent(i).setPackage(app).putExtra("jid", tel + "@s.whatsapp.net")); return; } catch (ActivityNotFoundException e) { /* not on this phone */ }
         go(Intent.createChooser(i, "Send the bill"), 0);
       } });
     }

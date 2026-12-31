@@ -1,4 +1,4 @@
-import { add, addM, amount, backOn, billTable, billText, checkOrder, checkSpend, day, esc, find, fmt, isKg, ITEMS, label, lastTyped, money, nice, paid, parse, plain, qty, range, readyText, report, SERVICES, short, signed, sum, telBad, todayIn, total, wa, WHO } from './rules.js';
+import { add, addM, amount, backOn, billTable, billText, checkOrder, checkSpend, day, esc, find, fmt, isKg, ITEMS, label, lastTyped, money, nice, paid, parse, plain, qty, range, readyText, report, SERVICES, short, signed, sum, telBad, todayIn, total, wa, waNo, WHO } from './rules.js';
 import { billPicture } from './picture.js';
 
 const $ = i => document.getElementById(i), on = (i, f, e = 'click') => $(i).addEventListener(e, f);
@@ -458,10 +458,10 @@ on('bTel', e => {
 on('bTel', e => mark(e.target, telBad(e.target.value)), 'change');
 for (const f of ['bForm', 'form']) on(f, e => { if (e.target.matches('input')) mark(e.target, ''); }, 'input');
 let readyAt = 0;
-// a WhatsApp link cannot carry a picture, so the phone's own Share screen opens and the owner picks the customer
+// a WhatsApp link cannot carry a picture, so the app hands the picture and the customer's number to WhatsApp
 async function sendPhoto(b) {
   const pic = await billPicture(b), name = `foldr-bill-${b.no}.png`;
-  if (window.Phone?.share) return Phone.share(name, pic.toDataURL('image/png').split(',')[1]);
+  if (window.Phone?.share) return Phone.share(name, pic.toDataURL('image/png').split(',')[1], waNo(b));
   const file = new File([await new Promise(ok => pic.toBlob(ok))], name, { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name == 'AbortError') return; }
   pic.setAttribute('role', 'img'); pic.setAttribute('aria-label', billText(b)); $('photo').querySelector('.scroll').replaceChildren(pic); $('photo').showModal();
