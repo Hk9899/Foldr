@@ -1,11 +1,11 @@
 # Foldr
 
-A shop app for a small washing and ironing business in India: orders, bills, daily cash, spending, reports. `README.md` says how it runs, `DESIGN.md` how it looks. Read both before a change.
+A shop app for a small washing and ironing business in India: orders, bills, daily cash, spending, reports. `README.md` says what it is, `docs/guide.md` how it runs, `DESIGN.md` how it looks. Read both before a change.
 
 ## Where things stand
 - What the client uses is an **Android app file on one phone**. No website and no monthly cost: that was decided, do not bring back hosting. The many-phones version (`app.js`, `db.js`, `render-online.yaml`) is kept but not in use.
 - The newest code is on `main` (1.32 since 2027-01-01, the last planned version). Ask before merging to `main`. The client has not yet said they like the look.
-- The version is 1.(number of commits), so make one commit for each release. The last file given out is Foldr-1.32.apk. There is no 1.21, 1.25 or 1.26 file.
+- The version is 1.(number of commits), so make one commit for each release. The last file given out is Foldr-1.32.apk. There is no 1.21, 1.25, 1.26 or 1.33 file (1.33 was only the GitHub front page).
 - Not yet tried on a real phone: the 1.28 screens, the UPI part in Cash (1.30), the vibration on a tap (1.22), the photo bill (1.27) and its way straight into the customer's chat (1.29), "Lock Foldr", automatic backup.
 
 ## Decisions, do not undo without asking

@@ -2,8 +2,8 @@ import pg from 'pg';
 import { betterAuth } from 'better-auth';
 
 pg.types.setTypeParser(20, Number); // bigint paise: far below the largest exact number
-if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL. See README.md.');
-if (!(process.env.BETTER_AUTH_SECRET?.length >= 32)) throw new Error('Set BETTER_AUTH_SECRET to at least 32 random letters. See README.md.');
+if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL. See docs/guide.md.');
+if (!(process.env.BETTER_AUTH_SECRET?.length >= 32)) throw new Error('Set BETTER_AUTH_SECRET to at least 32 random letters. See docs/guide.md.');
 export const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
 db.on('error', e => console.error('Database connection lost:', e.message));
 
