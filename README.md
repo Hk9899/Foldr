@@ -8,9 +8,16 @@
 <img src="https://img.shields.io/badge/framework-none-143b52" alt="No framework">
 </p>
 
-<p align="center"><a href="https://github.com/Hk9899/Foldr/releases/latest"><b>Download</b></a> · <a href="#screens">Screens</a> · <a href="#try-it-on-a-computer">Try it</a> · <a href="#how-it-works">How it works</a> · <a href="docs/guide.md">Guide</a> · <a href="DESIGN.md">Design</a></p>
+<p align="center"><a href="https://github.com/Hk9899/Foldr/releases/latest"><b>Download</b></a> · <a href="#purpose">Purpose</a> · <a href="#screens">Screens</a> · <a href="#try-it-on-a-computer">Try it</a> · <a href="#how-it-works">How it works</a> · <a href="docs/guide.md">Guide</a> · <a href="DESIGN.md">Design</a></p>
 
-Small laundry shops in India often run on a paper book and a cash box. Foldr puts both in one Android app. It is made for people who seldom use computers: everyday words, big buttons and very little typing.
+## Purpose
+Foldr helps a small washing and ironing shop run its day from one phone. It answers the questions an owner has every day:
+- Which clothes must be ready today, and whose are they?
+- Who has paid, and how much change do I give back?
+- Is the right amount of cash in the box tonight?
+- What is left this month after rent, salary and other spending?
+
+It is made for people with little computer knowledge, so it uses everyday words, big buttons and very little typing. The records belong to the shop and stay on its phone.
 
 ## What it does
 - **Orders:** one tap for each piece of clothes, or a weight in kg. An order goes from "To do" to "Give back" to "Collected".
