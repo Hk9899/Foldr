@@ -1,19 +1,51 @@
-# Foldr
+# <img src="logo.svg" width="40" alt=""> Foldr
 
-Orders, bills, daily cash, spending, and reports for the shop. It is one web app: phones and computers open the same address, so every update and fix reaches all of them. On a phone it can be added to the home screen and opens like an app.
+Orders, bills, daily cash, spending and reports for a small washing and ironing shop in India. Foldr is an Android app for one phone. It works without internet, has no monthly cost, and keeps every record on the phone.
 
-## Run it on a computer
-Needs Node.js 22 or newer and PostgreSQL.
-1. `npm install`
-2. Copy `.env.example` to `.env` and fill it in. `BETTER_AUTH_SECRET` is 32 or more random letters (`openssl rand -hex 32`), `APP_URL` is `http://localhost:3000`, and the owner password needs at least 10 characters.
-3. `node --env-file=.env setup.js` makes the tables and the owner's login.
-4. `node --env-file=.env start.js`, then open http://localhost:3000.
+| Orders | New order | Change to give back | Daily cash | Reports |
+|---|---|---|---|---|
+| ![The list of orders, late ones first](docs/orders.png) | ![Choosing clothes with one tap for each piece](docs/new-order.png) | ![Cash given and the change to give back](docs/give-back.png) | ![The sum of the cash box](docs/cash.png) | ![Sales of one month](docs/reports.png) |
+
+The names and amounts in the pictures are made up.
+
+## What it does
+- **Orders:** one tap for each piece of clothes, or a weight in kg. An order goes from "To do" to "Give back" to "Collected".
+- **Payment:** cash or UPI. For cash, Foldr shows the change to give back.
+- **Bills:** a photo or a text, sent to the customer on WhatsApp.
+- **Daily cash:** what should be in the cash box, and what is missing or extra after counting. UPI and bank money stand apart.
+- **Spending:** rent, salary, supplies, petrol, tea, electricity, water and other.
+- **Reports:** by week or month, saved as a PDF or for Excel.
+- **Safety:** backup to a file, automatic backup to a folder, and a lock that uses the phone's fingerprint or PIN.
+
+## Install the app
+1. Download the `.apk` file from the newest [release](../../releases/latest) on an Android phone (Android 7 or newer).
+2. Open the file and allow the install.
+3. To update, save a backup first, then open the new file over the old app. Do not remove the old app: that erases the records.
+
+## How it is made
+Plain JavaScript, HTML and CSS, with no framework. A small Java part puts the screens in an Android app.
+
+| Folder | What is in it |
+|---|---|
+| `public/` | The screens. `rules.js` holds the money sums and entry checks |
+| `phone/` | Keeps the records inside the phone, makes backups, builds the offline app |
+| `android/` | The Android app and its build script |
+| `app.js`, `db.js`, `schema.sql` | The version for many phones, with a server. Not in use now |
+| `test/` | The tests |
+| `demo/` | Builds a demo with made-up orders in one file |
 
 ## Two ways to use it
 - **One phone, no monthly pay:** an Android app file, made with `android/build.sh`. All screens and all records are inside the phone. It opens without internet; WhatsApp messages use the phone's internet. The same screens can also be a website: `node phone/build.js dist`.
 - **Many phones (`render-online.yaml`):** all phones share one database, with a login. This has a monthly cost. In Render: New, Blueprint, choose this repository, set the file to `render-online.yaml`, then type the owner's email and password. Any host that runs Node.js with PostgreSQL also works: set the values in `.env.example` and start with `npm run online`. The address must be https.
 
 There is no way yet to move records from the first to the second.
+
+## Run the version for many phones
+Needs Node.js 22 or newer and PostgreSQL.
+1. `npm install`
+2. Copy `.env.example` to `.env` and fill it in. `BETTER_AUTH_SECRET` is 32 or more random letters (`openssl rand -hex 32`), `APP_URL` is `http://localhost:3000`, and the owner password needs at least 10 characters.
+3. `node --env-file=.env setup.js` makes the tables and the owner's login.
+4. `node --env-file=.env start.js`, then open http://localhost:3000.
 
 ## Everyday care, one phone
 - **Back up:** in Settings, "Save backup" makes a file. Keep it outside the phone. "Bring back a backup" reads it, on this phone or a new one.

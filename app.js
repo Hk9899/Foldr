@@ -5,7 +5,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { auth, db, tx } from './db.js';
-import { addM, billTable, checkOrder, checkSpend, esc, isDate, nice, parse, todayIn } from './public/rules.js';
+import { addM, billTable, changeText, checkGave, checkOrder, checkSpend, esc, isDate, nice, parse, todayIn, total } from './public/rules.js';
 
 const TZ = process.env.SHOP_TIME_ZONE || 'Asia/Kolkata', today = () => todayIn(TZ);
 // changes with every release, so open phones know when to load the new one
@@ -20,7 +20,7 @@ const uuid = v => UUID.test(v) ? v : fail(400, 'Something went wrong. Please try
 
 const bill = r => ({
   no: r.no, token: r.token, who: r.who, tel: r.tel, items: r.items, date: r.date, due: r.due, st: r.st,
-  pay: r.pay ?? undefined, paidOn: r.paid_on ?? undefined, atPickup: r.at_pickup, done: r.done ?? undefined, told: r.told ?? undefined, void: r.void, voidOn: r.void_on ?? undefined,
+  pay: r.pay ?? undefined, paidOn: r.paid_on ?? undefined, gave: r.gave ?? undefined, atPickup: r.at_pickup, done: r.done ?? undefined, told: r.told ?? undefined, void: r.void, voidOn: r.void_on ?? undefined,
 });
 // open orders always, and everything that happened on or after "from"
 async function state(from) {
@@ -69,8 +69,8 @@ api.post('/orders', async c => {
   await tx(async q => {
     // the lock on this row gives each order the next number, one at a time
     const { rows: [{ next_no: no }] } = await q.query('select next_no from shop for update');
-    const r = await q.query(`insert into orders (no, key, token, who, tel, items, date, due, pay, paid_on) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) on conflict (key) do nothing`,
-      [no, key, randomBytes(16).toString('base64url'), v.who, v.tel, JSON.stringify(v.items), t, v.due, v.pay, v.pay && t]);
+    const r = await q.query(`insert into orders (no, key, token, who, tel, items, date, due, pay, paid_on, gave) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) on conflict (key) do nothing`,
+      [no, key, randomBytes(16).toString('base64url'), v.who, v.tel, JSON.stringify(v.items), t, v.due, v.pay, v.pay && t, v.gave]);
     if (r.rowCount) await q.query('update shop set next_no = next_no + 1');
   });
   return reply(c);
@@ -86,12 +86,13 @@ api.put('/orders/:no', async c => {
   return reply(c);
 });
 api.post('/orders/:no/step', async c => {
-  const no = number(c), { from, to, pay } = await body(c), t = today();
+  const no = number(c), { from, to, pay, gave: typed } = await body(c), t = today(), { rows: [o] } = await db.query('select items from orders where no = $1', [no]);
+  const { err, gave } = to == 'collected' && pay == 'Cash' && o ? checkGave(typed, total(o)) : {}; if (err) fail(400, err);
   const r = to == 'ready' && from == 'received' ? await db.query(`update orders set st = 'ready' where no = $1 and st = 'received' and not void`, [no])
-    : to == 'collected' && from == 'ready' && ['Cash', 'UPI'].includes(pay) ? await db.query(`update orders set st = 'collected', done = $2, pay = $3, paid_on = $2, at_pickup = true where no = $1 and st = 'ready' and not void and pay is null`, [no, t, pay])
+    : to == 'collected' && from == 'ready' && ['Cash', 'UPI'].includes(pay) ? await db.query(`update orders set st = 'collected', done = $2, pay = $3, paid_on = $2, at_pickup = true, gave = $4 where no = $1 and st = 'ready' and not void and pay is null`, [no, t, pay, gave])
     : to == 'collected' && from == 'ready' ? await db.query(`update orders set st = 'collected', done = $2 where no = $1 and st = 'ready' and not void and pay is not null`, [no, t])
     // going back also removes a payment taken when collecting, but only on the same day: a day that was counted never changes
-    : to == 'back' && from == 'collected' ? await db.query(`update orders set st = 'ready', done = null, told = null, pay = case when at_pickup and paid_on = $2 then null else pay end, paid_on = case when at_pickup and paid_on = $2 then null else paid_on end, at_pickup = false where no = $1 and st = 'collected' and not void`, [no, t])
+    : to == 'back' && from == 'collected' ? await db.query(`update orders set st = 'ready', done = null, told = null, pay = case when at_pickup and paid_on = $2 then null else pay end, paid_on = case when at_pickup and paid_on = $2 then null else paid_on end, gave = case when at_pickup and paid_on = $2 then null else gave end, at_pickup = false where no = $1 and st = 'collected' and not void`, [no, t])
     : to == 'back' && from == 'ready' ? await db.query(`update orders set st = 'received', told = null where no = $1 and st = 'ready' and not void`, [no])
     : fail(400, 'Something went wrong. Please try again.');
   if (!r.rowCount) fail(409, CHANGED);
@@ -137,7 +138,7 @@ app.get('/b/:token', async c => {
   const { rows: [r] } = await db.query('select * from orders where token = $1', [c.req.param('token')]), b = r && bill(r);
   c.header('Cache-Control', 'no-store'); c.header('X-Robots-Tag', 'noindex');
   return c.html(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Foldr bill</title><link rel="stylesheet" href="/style.css"></head><body><main class="in" style="max-width:520px;padding-top:24px">${b
-    ? `<div class="wrap"><div class="tag"><h1 class="mark"><img class="logo" src="/icon-192.png" alt="">Foldr</h1><p>Order no. ${b.no}<br>Received ${nice(b.date)}<br><b>${esc(b.who)}</b></p>${billTable(b)}<p style="margin:14px 0 0"><b>${b.void ? 'This order was cancelled.' : b.st == 'received' ? 'Not ready yet. Promised for ' + nice(b.due) : b.st == 'ready' ? 'Ready to collect' : 'Collected on ' + nice(b.done)}</b>${b.void ? '' : '<br>' + (b.pay ? 'Paid by ' + b.pay : 'Not paid yet')}</p></div></div>`
+    ? `<div class="wrap"><div class="tag"><h1 class="mark"><img class="logo" src="/icon-192.png" alt="">Foldr</h1><p>Order no. ${b.no}<br>Received ${nice(b.date)}<br><b>${esc(b.who)}</b></p>${billTable(b)}<p style="margin:14px 0 0"><b>${b.void ? 'This order was cancelled.' : b.st == 'received' ? 'Not ready yet. Promised for ' + nice(b.due) : b.st == 'ready' ? 'Ready to collect' : 'Collected on ' + nice(b.done)}</b>${b.void ? '' : '<br>' + (b.pay ? ['Paid by ' + b.pay, ...changeText(b)].join('<br>') : 'Not paid yet')}</p></div></div>`
     : '<h1>Bill not found</h1><p>Please ask the shop to send the link again.</p>'}</main></body></html>`, b ? 200 : 404);
 });
 

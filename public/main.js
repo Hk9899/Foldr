@@ -1,4 +1,4 @@
-import { add, addM, amount, backOn, billTable, billText, checkOrder, checkSpend, day, esc, find, fmt, isKg, ITEMS, label, lastTyped, money, nice, paid, parse, plain, qty, range, readyText, report, SERVICES, short, signed, sum, telBad, todayIn, total, wa, waNo, WHO } from './rules.js';
+import { add, addM, amount, backOn, billTable, billText, changeText, checkGave, checkOrder, checkSpend, day, esc, find, fmt, isKg, ITEMS, label, lastTyped, money, nice, paid, parse, plain, qty, range, readyText, report, SERVICES, short, signed, sum, telBad, todayIn, total, wa, waNo, WHO } from './rules.js';
 import { billPicture } from './picture.js';
 
 const $ = i => document.getElementById(i), on = (i, f, e = 'click') => $(i).addEventListener(e, f);
@@ -64,7 +64,7 @@ async function send(btn, method, path, data) {
 }
 async function refresh() {
   if (!S || busy || document.hidden || !$('login').hidden) return;
-  try { const s = await call('GET', '/state'); if (busy) return; take(s); if (!(shownScreen() == 'daily' && F.includes(document.activeElement.id))) draw(); } catch { /* the next tap or visit tries again */ }
+  try { const s = await call('GET', '/state'); if (busy) return; take(s); if (!(shownScreen() == 'daily' && F.includes(document.activeElement.id)) && document.activeElement.id != 'oGave') draw(); } catch { /* the next tap or visit tries again */ }
 }
 // loads older months only when they are opened
 async function older(d) {
@@ -257,11 +257,24 @@ function drawPics() {
   }
   $('bSum').textContent = words(l.map(x => ({ g: x.g, s: x.v.toLowerCase(), n: x.q })));
 }
+// cash the customer gives: type it or tap a note, and the box says what to give back. Leaving it empty is fine
+const giveBox = id => `<label for="${id}">Cash the customer gave <small>Leave empty if they give the exact amount</small><input id="${id}" inputmode="decimal" autocomplete="off"></label><div class="notes"></div><p class="back" role="status"></p>`;
+$('bGive').innerHTML = giveBox('bGave');
+function showBack(box, bill) {
+  const [l, notes, back] = box.children, { err, gave } = checkGave(l.children[1].value, bill);
+  if (notes.dataset.bill != bill) { notes.dataset.bill = bill; notes.innerHTML = [10000, 20000, 50000].filter(n => n >= bill).map(n => `<button type="button" data-note="${short(n)}">${money(n)}</button>`).join(''); }
+  mark(l.children[1], err); back.textContent = gave ? 'Give back ' + money(gave - bill) : !err && l.children[1].value.trim() ? 'Nothing to give back' : '';
+}
+// what was typed for the open order; it stays when the screen is drawn again
+let given = {};
+on('bills', e => { if (e.target.id == 'oGave') { given = { no: shown, v: e.target.value }; drawBack(); } }, 'input');
+const drawBack = () => { const b = S.bills.find(x => x.no == shown), el = $('oGave'); if (el) { el.value = given.no == shown ? given.v : ''; showBack(el.closest('.give'), total(b)); } };
 // what the save button says: the total of the lines that are filled in
 function sumUp() {
   drawDays(); drawPics(); keep();
   const c = checkOrder({ items: typed() }, today()), of = i => c.err.items[i].q || c.err.items[i].p ? 0 : amount(c.value.items[i]), t = sum(c.value.items.map((x, i) => of(i)), x => x);
   [...$('items').children].forEach((r, i) => r.querySelector('output').textContent = of(i) ? money(of(i)) : '');
+  $('bGive').hidden = $('bPay').value != 'Cash'; showBack($('bGive'), t);
   $('bSave').textContent = (step < 2 ? 'Next' : ord ? 'Save changes' : 'Save order') + (t ? ', ' + money(t) : '');
 }
 // clothes, price, customer: a page opens when the page before it is right
@@ -284,7 +297,7 @@ function drawDays() {
   for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.due == $('bDue').value);
 }
 // an order that is not saved yet is kept in this phone, because the phone may close the app at any time
-const HALF = 'foldr-half', sofar = () => ({ who: $('bWho').value, tel: $('bTel').value, due: $('bDue').value, pay: $('bPay').value, items: typed() }), begun = o => !!(o.who || o.tel || o.items.length);
+const HALF = 'foldr-half', sofar = () => ({ who: $('bWho').value, tel: $('bTel').value, due: $('bDue').value, pay: $('bPay').value, gave: $('bGave').value, items: typed() }), begun = o => !!(o.who || o.tel || o.items.length);
 function keep() {
   const some = begun(sofar()); if (ord) return;
   $('bNew').lastChild.textContent = some ? 'Finish the new order' : 'New order';
@@ -304,10 +317,10 @@ on('bStop', () => {
   fillOrder(blank()); if (begun(was)) say('Order cancelled.', 'Undo', () => { fillOrder(was); newOrder(); });
 });
 // puts an order, or an empty one, in the boxes
-const blank = () => ({ who: '', tel: '', due: add(today(), 2), pay: '', items: [] });
+const blank = () => ({ who: '', tel: '', due: add(today(), 2), pay: '', gave: '', items: [] });
 function fillOrder(o) {
   $('items').innerHTML = ''; for (const x of o.items) addItem(x.g, x.v, x.q, x.p);
-  $('bWho').value = o.who; $('bTel').value = telWas = o.tel; $('bDue').value = o.due; $('bPay').value = o.pay; pick($('bPay')); $('bKind').value = o.items[0]?.v ?? 'Iron'; pick($('bKind'));
+  $('bWho').value = o.who; $('bTel').value = telWas = o.tel; $('bDue').value = o.due; $('bPay').value = o.pay; $('bGave').value = o.gave ?? ''; pick($('bPay')); $('bKind').value = o.items[0]?.v ?? 'Iron'; pick($('bKind'));
   for (const i of ['bWho', 'bTel', 'bDue']) mark($(i), ''); known = ''; toStep(0);
 }
 // changing a saved order uses the same boxes; a new order that was half typed comes back afterwards
@@ -316,7 +329,7 @@ function editOrder(b) {
   if (!ord) draft = sofar();
   if (b) ord = { no: b.no, due: b.due }; else ord = null;
   $('bPay').parentNode.hidden = !!b;
-  fillOrder(b ? { ...b, pay: '', items: b.items.map(x => { const [g, s] = x.s.split(', '); return { g, v: SERVICES.find(v => v.toLowerCase() == s), q: String(x.u ? x.q / 1000 : x.q), p: short(x.p) }; }) } : draft);
+  fillOrder(b ? { ...b, pay: '', gave: '', items: b.items.map(x => { const [g, s] = x.s.split(', '); return { g, v: SERVICES.find(v => v.toLowerCase() == s), q: String(x.u ? x.q / 1000 : x.q), p: short(x.p) }; }) } : draft);
   if (b) ord.was = JSON.stringify(sofar());
 }
 function closeOrder() { const was = ord; if (was) editOrder(null); openForm('bills', false); if (was) drawBills(); }
@@ -335,7 +348,7 @@ function drawBills() {
   $('bDay').hidden = tab != 'collected' || !!q; $('bNext').disabled = cur >= t;
   $('bDayT').textContent = (cur == t ? 'Today' : nice(cur)) + ': cash ' + money(paid(S, cur, 'Cash')) + ', UPI ' + money(paid(S, cur, 'UPI'));
   const b = S.bills.find(x => x.no == shown); $('bill').hidden = !b; $('bills').classList.toggle('one', !!b); bar();
-  if (b) { $('bill').innerHTML = oneOrder(b); $('bill').dataset.no = b.no; }
+  if (b) { $('bill').innerHTML = oneOrder(b); $('bill').dataset.no = b.no; drawBack(); }
   // the list is the day's work: what is late or due first, and who still has to be told
   const under = x => tab == 'ready' ? x.told ? 'Waiting for the customer' : 'Tell these customers' : x.due < t ? 'Late' : x.due == t ? 'For today' : x.due == add(t, 1) ? 'For tomorrow' : 'For ' + nice(x.due), heads = !q && tab != 'collected';
   const look = x => x.st == 'collected' ? 'done' : x.st == 'ready' ? 'ok' : x.due < t ? 'late' : '';
@@ -353,12 +366,12 @@ function oneOrder(b) {
   const gave = backOn(b), step = b.void ? 'Cancelled' + (gave ? `. ${money(total(b))} given back on ${nice(gave)}` : '') : b.st == 'received' ? 'Not ready yet. Promised for ' + nice(b.due) : b.st == 'ready' ? 'Ready to collect' : 'Collected on ' + nice(b.done);
   const tell = `<a data-m href="${esc(wa(b, readyText(b)))}" target="_blank" rel="noopener">${b.told ? 'Tell again on WhatsApp' : 'Tell customer on WhatsApp'}</a>`;
   const go = b.void || b.st == 'collected' ? '' : b.st == 'received' ? '<button class="main" data-s="ready">Clothes are ready</button>'
-    : (b.pay ? '<button class="main" data-s="collected">Customer took the clothes</button>' : `<p><b>How did the customer pay?</b></p><button class="main half" data-s="collected" data-p="Cash" aria-label="Collected, paid cash">${ic('cash')}Cash</button><button class="main half" data-s="collected" data-p="UPI" aria-label="Collected, paid UPI">${ic('upi')}UPI</button>`) + tell + (b.told ? `<p>Message opened on ${nice(b.told)}.</p>` : '');
+    : (b.pay ? '<button class="main" data-s="collected">Customer took the clothes</button>' : `<div class="give">${giveBox('oGave')}</div><p><b>How did the customer pay?</b></p><button class="main half" data-s="collected" data-p="Cash" aria-label="Collected, paid cash">${ic('cash')}Cash</button><button class="main half" data-s="collected" data-p="UPI" aria-label="Collected, paid UPI">${ic('upi')}UPI</button>`) + tell + (b.told ? `<p>Message opened on ${nice(b.told)}.</p>` : '');
   const share = b.void ? '' : `<button data-photo>Send photo bill</button><a href="${esc(wa(b, billText(b, link(b))))}" target="_blank" rel="noopener">Send bill as text</a>`;
   const stop = '<button class="stop" data-v>Cancel order</button>', done = b.st == 'collected';
   const more = b.void ? '' : `${done ? '' : stop}<button data-more>More</button><div class="row rest" hidden><button data-c>${S.local ? 'Copy bill' : 'Copy bill link'}</button>${b.st == 'received' ? '' : '<button data-s="back">Go back one step</button>'}${done ? stop : ''}</div>`;
   const way = ['received', 'ready', 'collected'], steps = b.void ? '' : `<ol class="steps">${['Received', 'Ready', 'Collected'].map((x, i) => `<li class="${i <= way.indexOf(b.st) ? 'on' : ''}">${x}</li>`).join('')}</ol>`;
-  return `<div class="tag"><h2>${esc(b.who)}</h2><p>Received ${nice(b.date)}${b.tel ? '<br>' + esc(b.tel) : ''}</p>${steps}${billTable(b)}<p class="state"><b>${step}</b><br>${b.pay ? 'Paid by ' + b.pay : 'Not paid yet'}</p></div><div class="row act">${go}${share}${b.void || b.pay ? '' : '<button data-ed>Change</button>'}${more}</div>`;
+  return `<div class="tag"><h2>${esc(b.who)}</h2><p>Received ${nice(b.date)}${b.tel ? '<br>' + esc(b.tel) : ''}</p>${steps}${billTable(b)}<p class="state"><b>${step}</b><br>${b.pay ? ['Paid by ' + b.pay, ...changeText(b)].join('<br>') : 'Not paid yet'}</p></div><div class="row act">${go}${share}${b.void || b.pay ? '' : '<button data-ed>Change</button>'}${more}</div>`;
 }
 
 // ---- Daily cash saves as you type ----
@@ -433,8 +446,8 @@ for (const x of ['input', 'change']) on('bForm', sumUp, x);
 let orderKey = uid();
 on('bForm', async e => {
   e.preventDefault(); if (step < 2) return toStep(step + 1);
-  const raw = { key: orderKey, who: $('bWho').value, tel: $('bTel').value, due: $('bDue').value, pay: $('bPay').value, items: typed() };
-  const show = err => check([[$('bTel'), err.tel], [$('bWho'), err.who], ...itemErr(err), [$('bDue'), err.due]], $('bErr'), err.none);
+  const raw = { key: orderKey, who: $('bWho').value, tel: $('bTel').value, due: $('bDue').value, pay: $('bPay').value, gave: $('bGave').value, items: typed() };
+  const show = err => check([[$('bTel'), err.tel], [$('bWho'), err.who], ...itemErr(err), [$('bDue'), err.due], [$('bGave'), err.gave]], $('bErr'), err.none);
   if (!show(checkOrder(raw, today(), ord?.due).err)) return;
   const r = await (ord ? send($('bSave'), 'PUT', '/orders/' + ord.no, raw) : send($('bSave'), 'POST', '/orders', raw));
   if (r !== true) { if (r?.err) show(r.err); return; }
@@ -459,7 +472,7 @@ on('bTel', e => {
   if (b ? !w.value || w.value == known : known && w.value == known) { w.value = known = b ? b.who : ''; mark(w, ''); }
 }, 'input');
 on('bTel', e => mark(e.target, telBad(e.target.value)), 'change');
-for (const f of ['bForm', 'form']) on(f, e => { if (e.target.matches('input')) mark(e.target, ''); }, 'input');
+for (const f of ['bForm', 'form']) on(f, e => { if (e.target.matches('input:not(#bGave)')) mark(e.target, ''); }, 'input');
 let readyAt = 0;
 // a WhatsApp link cannot carry a picture, so the app hands the picture and the customer's number to WhatsApp
 async function sendPhoto(b) {
@@ -484,6 +497,7 @@ on('bills', async e => {
   const b = e.target.closest('button,a') || e.target, t = b.dataset, x = S.bills.find(x => x.no == (t.n ?? $('bill').dataset.no));
   if (t.g) tap(t.g, 'less' in t ? -1 : 1);
   if (t.t) { tab = t.t; shown = null; if (tab == 'collected') cur = today(); drawBills(); }
+  if (t.note) { const el = b.closest('.give').querySelector('input'); el.value = t.note; el.dispatchEvent(new Event('input', { bubbles: true })); }
   if (t.step) toStep(+t.step);
   if ('same' in t) { const [g, v] = b.closest('.item').querySelectorAll('input'); addItem(g.value, v.value, isKg(g.value) ? '' : '1'); sumUp(); $('items').lastElementChild.scrollIntoView({ block: 'center' }); }
   if ('r' in t) { b.closest('.item').remove(); $('items').children.length ? sumUp() : toStep(0); }
@@ -495,11 +509,12 @@ on('bills', async e => {
   if ('v' in t) askFirst(`Cancel order ${x.no}?`, x.who + (x.pay ? ` paid ${money(total(x))} by ${x.pay == 'Cash' ? 'cash' : 'UPI'}. Give this money back.` : ' has not paid. There is no money to give back.') + ' A cancelled order cannot be brought back.', 'No, keep it', 'Yes, cancel it', () => cancelOrder(x.no));
   if ('m' in t) call('POST', `/orders/${x.no}/told`, {}, true).then(s => { shown = x.no; take(s); drawBills(); if (t.n) toBill(); }, () => {});
   // Ready in the list stays in the list. The next order moves up under the finger, so a double tap must not mark that one too
+  const cash = t.p == 'Cash' ? $('oGave') : null; if (cash && checkGave(cash.value, total(x)).err) return cash.focus();
   if (t.s && t.n) {
     if (Date.now() - readyAt < 700 || await send(b, 'POST', `/orders/${x.no}/step`, { from: x.st, to: t.s }) !== true) return;
     readyAt = Date.now(); drawBills(); $('bList').querySelector('.rdy,.no')?.focus({ preventScroll: true });
     say(`Order ${x.no}, ${x.who}, is ready.`, 'Undo', async () => { if (await send(null, 'POST', `/orders/${x.no}/step`, { from: 'ready', to: 'back' }) === true) drawBills(); });
-  } else if (t.s && await send(b, 'POST', `/orders/${x.no}/step`, { from: x.st, to: t.s, pay: t.p }) === true) {
+  } else if (t.s && await send(b, 'POST', `/orders/${x.no}/step`, { from: x.st, to: t.s, pay: t.p, gave: cash?.value }) === true) {
     const y = S.bills.find(y => y.no == x.no); tab = y.st == 'collected' ? 'ready' : y.st; if (y.done) cur = y.done; shown = y.no;
     drawBills(); $('bill').querySelector('.act button,.act a').focus({ preventScroll: true }); toBill();
   }
