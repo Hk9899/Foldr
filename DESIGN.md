@@ -32,6 +32,7 @@ A letter F made from one folded cloth: the dark part is folded over the orange p
 | `button` | Everything else | White with a line. Off: 40% strength. While saving: `aria-busy` |
 | `.rdy` | Ready in a To do row | Outline only. Marking ready keeps the list open; the message offers "Undo" |
 | `.acts` | "Tell on WhatsApp" and "Cancel order" in a Give back row | Side by side under the order |
+| `.give` | Cash the customer gave, and what to give back | Above Cash and UPI, and under "Paid cash" in a new order. Only notes that cover the bill get a button. "Give back" is big and green |
 | `.pick` | Choices as pictures | Drawn from a real `<select data-pick>`, which keyboards and screen readers use |
 | `#bPics .pc` | Count clothes | The whole row adds one. Minus stays away from the middle of the row |
 | `.ticket`, `#list li` | One order, one entry | Amount always at the right. The whole row opens it |

@@ -56,6 +56,17 @@ test('300 made-up shops: totals match a plain sum, and a backup keeps them', () 
     assert.deepEqual(report(fromBackup(toBackup(S, t)).S, first, t), a, where + ', after a backup');
   }
 });
+test('cash given and change stand on the order, and sales count only the bill', () => {
+  const [S, go] = shop(), step = (from, to, x, t) => go('/orders/1/step', { from, to, ...x }, t), x = () => S.bills[0];
+  go('/orders', order('a')); step('received', 'ready');
+  assert.deepEqual(step('ready', 'collected', { pay: 'Cash', gave: '50' }), [400, { error: 'This is ₹10 less than the bill.', err: undefined }]); assert.equal(step('ready', 'collected', { pay: 'Cash', gave: 'x' })[0], 400); assert.equal(x().st, 'ready');
+  for (const [pay, gave, kept] of [['Cash', '200', 20000], ['Cash', '', undefined], ['Cash', undefined, undefined], ['Cash', '60', undefined], ['UPI', '50', undefined], ['UPI', '200', undefined]]) {
+    assert.equal(step('ready', 'collected', { pay, gave })[0], 200); assert.deepEqual([x().gave, paid(S, T, pay)], [kept, 6000], pay + gave); step('collected', 'back'); assert.deepEqual([x().gave, x().pay], [undefined, undefined]);
+  }
+  assert.equal(go('/orders', { ...order('b', 'Cash'), gave: '50' })[1].err.gave, 'This is ₹10 less than the bill.'); assert.equal(S.bills.length, 1);
+  go('/orders', { ...order('b', 'Cash'), gave: '100' }); go('/orders', { ...order('c', 'UPI'), gave: '100' }); go('/orders', { ...order('d'), gave: '100' }); assert.deepEqual(S.bills.map(b => b.gave), [undefined, 10000, undefined, undefined]); assert.equal(day(S, T).cash, 6000);
+  const text = toBackup(S, T); assert.equal(fromBackup(text).S.bills[1].gave, 10000); for (const f of [b => b.gave = 100, b => b.gave = '<b>', b => b.pay = 'UPI']) { const j = JSON.parse(text); f(j.bills[1]); assert.equal(fromBackup(JSON.stringify(j)), null, String(f)); }
+});
 test('spending and daily cash', () => {
   const [S, go] = shop(), sp = { cat: 'Rent', amt: '6000', date: T, from: 'bank', who: '', note: '' };
   go('/spend/' + ID + 1, sp); go('/spend/' + ID + 1, { ...sp, amt: '6500' }); assert.deepEqual(S.spend.map(x => x.amt), [650000]);

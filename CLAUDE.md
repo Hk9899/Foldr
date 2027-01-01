@@ -4,8 +4,8 @@ A shop app for a small washing and ironing business in India: orders, bills, dai
 
 ## Where things stand
 - What the client uses is an **Android app file on one phone**. No website and no monthly cost: that was decided, do not bring back hosting. The many-phones version (`app.js`, `db.js`, `render-online.yaml`) is kept but not in use.
-- The newest code is on the branch `claude/four-buttons`. `main` is still 1.11. Ask before merging to `main`: the owner and the client have not yet said they like the look.
-- The version is 1.(number of commits), so make one commit for each release. The last file given out is Foldr-1.31.apk. There is no 1.21, 1.25 or 1.26 file.
+- The newest code is on the branch `claude/change-to-give-back`. `main` is still 1.11. Ask before merging to `main`: the owner and the client have not yet said they like the look.
+- The version is 1.(number of commits), so make one commit for each release. The last file given out is Foldr-1.32.apk. There is no 1.21, 1.25 or 1.26 file.
 - Not yet tried on a real phone: the 1.28 screens, the UPI part in Cash (1.30), the vibration on a tap (1.22), the photo bill (1.27) and its way straight into the customer's chat (1.29), "Lock Foldr", automatic backup.
 
 ## Decisions, do not undo without asking
@@ -15,6 +15,7 @@ A shop app for a small washing and ironing business in India: orders, bills, dai
 - In Cash, the box and UPI are two separate sums. UPI and bank money never touches the box, and it is not counted at night (the owner asked for the UPI part on 2026-12-31; before that it was left out). Daily cash can be turned off in Settings.
 - Phone numbers have exactly 10 digits, or are left empty.
 - The "ready" message opens WhatsApp and the owner presses send. A WhatsApp link cannot carry a picture, so the app hands the photo bill to WhatsApp with the customer's number (asked for on 2026-12-31). If there is no chat with that number yet, WhatsApp asks who to send to. Without a number the phone's Share screen opens; the text bill stays beside it.
+- Change to give back (asked for on 2027-01-01): the box for cash given is only for cash and may stay empty. It and the change stand on the order and on the bill; Cash and Reports count only the bill. Less cash than the bill is not saved, because part payment is not built. The note buttons are Claude's idea and easy to remove (`data-note`).
 - Cancelling asks first and has no Restore. Cancelled orders stand only in Reports. Each order in Give back has its own Cancel button.
 - Everyone who can open the app sees all screens; no owner PIN.
 - Looks already turned down: laundry tags (1.15), big colour buttons (1.16), dark pink (1.18; "no pink"), like WhatsApp, the clothes line with three buttons (1.20 to 1.27; the client found it hard to understand).

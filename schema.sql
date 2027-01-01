@@ -26,6 +26,7 @@ create table if not exists orders (
   check ((pay is null) = (paid_on is null)),
   check (st <> 'collected' or (pay is not null and done is not null))
 );
+alter table orders add column if not exists gave bigint; -- cash the customer gave, when it was more than the bill
 create index if not exists orders_paid_on on orders (paid_on);
 
 create table if not exists spend (

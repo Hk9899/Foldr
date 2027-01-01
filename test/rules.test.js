@@ -50,6 +50,7 @@ test('the bill and the messages say the right amounts', () => {
   const b = { no: 7, who: 'Meena', tel: '', date: '2026-03-01', items: [{ s: 'Shirt, iron', q: 3, p: 2000 }, { s: 'Clothes by kg, wash', q: 2500, p: 8050, u: 'kg' }] }, line = t => t.replaceAll('\u00a0', ' ').split('\n');
   A.deepEqual(line(billText(b)), ['🧾 Foldr bill no. 7', '1 March 2026', 'Customer: Meena', '', 'Shirt, iron: 3 x ₹20 = ₹60', 'Clothes by kg, wash: 2.5 kg x ₹80.50 = ₹201.25', '', 'Total: ₹261.25 💰', 'To pay when collecting', 'Thank you! 🙏']);
   const p = line(billText({ ...b, pay: 'UPI', paidOn: '2026-03-04' }, 'https://x/1')); A.equal(p[1], '4 March 2026'); A.deepEqual(p.slice(-3), ['Paid by UPI ✅', 'See your bill: https://x/1', 'Thank you! 🙏']);
+  A.deepEqual(line(billText({ ...b, pay: 'Cash', paidOn: '2026-03-04', gave: 50000 })).slice(-4), ['Paid by Cash ✅', 'Cash given: ₹500', 'Change: ₹238.75', 'Thank you! 🙏']);
   A.deepEqual(line(readyText(b)), ['Hello Meena 👋', 'Your clothes are ready 👕✨', 'Total: ₹261.25 💰', 'Please come and collect them. Thank you! 🙏', 'Foldr']); A.equal(line(readyText({ ...b, pay: 'Cash' }))[2], 'Total: ₹261.25 (already paid ✅)');
   A.deepEqual([500, -500, 0, null].map(signed), ['+' + money(500), money(-500), money(0), 'Not counted']);
 });

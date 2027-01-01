@@ -51,6 +51,13 @@ const word = v => /\p{L}/u.test(v);
 export const telBad = v => v && !/^\d{10}$/.test(v) ? 'Type exactly 10 numbers. You typed ' + v.replace(/\D/g, '').length + '.' : '';
 export const priceBad = v => { const p = parse(v); return p === undefined ? 'Use only numbers, like 60 or 62.50.' : p ? '' : 'Type a price above zero.'; };
 
+// cash the customer gives, typed by the owner; an empty box or the exact amount needs no change, so nothing is kept
+export function checkGave(v, bill) {
+  const p = parse(v);
+  return { err: p === undefined ? 'Use only numbers, like 200.' : p != null && p < bill ? `This is ${money(bill - p)} less than the bill.` : '', gave: p > bill ? p : undefined };
+}
+export const changeText = b => b.gave ? [`Cash given: ${money(b.gave)}`, `Change: ${money(b.gave - total(b))}`] : [];
+
 // Both checks take what was typed. ok is false when any message in err is not empty.
 // dueWas: the day an order being changed already had; it may stay, also when it has passed.
 export function checkOrder(raw, today, dueWas) {
@@ -68,8 +75,9 @@ export function checkOrder(raw, today, dueWas) {
     err.items.push({ q: !known ? 'Choose the item again.' : n ? '' : kg ? 'Type the weight in kg, like 2.5.' : 'Type a whole number, like 3.', p: priceBad(r?.p) });
     return known && { s: label(r.g, r.v), q: kg ? Math.round(n * 1000) : n, p: parse(r.p), ...(kg && { u: 'kg' }) };
   });
-  const pay = ['Cash', 'UPI'].includes(raw.pay) ? raw.pay : null;
-  return { err, ok: !err.who && !err.tel && !err.due && !err.none && err.items.every(e => !e.q && !e.p), value: { who, tel, due, items, pay } };
+  const pay = ['Cash', 'UPI'].includes(raw.pay) ? raw.pay : null, right = err.items.every(e => !e.q && !e.p);
+  const cash = pay == 'Cash' && right ? checkGave(raw.gave, total({ items })) : { err: '' }; err.gave = cash.err;
+  return { err, ok: !err.who && !err.tel && !err.due && !err.none && !err.gave && right, value: { who, tel, due, items, pay, gave: cash.gave } };
 }
 export function checkSpend(raw, today) {
   const cat = raw.cat, date = text(raw.date), note = text(raw.note).slice(0, 80), who = WHO[cat] ? text(raw.who).slice(0, 60) : '';
@@ -129,7 +137,7 @@ export function report(S, a, b) {
 }
 export const signed = c => c == null ? 'Not counted' : (c > 0 ? '+' : '') + money(c);
 
-export const billText = (b, link) => `🧾 Foldr bill no. ${b.no}\n${fmt(b.paidOn || b.date, { day: 'numeric', month: 'long', year: 'numeric' })}\nCustomer: ${b.who}\n\n${b.items.map(x => `${x.s}: ${qty(x)} x ${money(x.p)} = ${money(amount(x))}`).join('\n')}\n\nTotal: ${money(total(b))} 💰\n${b.pay ? 'Paid by ' + b.pay + ' ✅' : 'To pay when collecting'}${link ? '\nSee your bill: ' + link : ''}\nThank you! 🙏`;
+export const billText = (b, link) => `🧾 Foldr bill no. ${b.no}\n${fmt(b.paidOn || b.date, { day: 'numeric', month: 'long', year: 'numeric' })}\nCustomer: ${b.who}\n\n${b.items.map(x => `${x.s}: ${qty(x)} x ${money(x.p)} = ${money(amount(x))}`).join('\n')}\n\nTotal: ${money(total(b))} 💰\n${b.pay ? ['Paid by ' + b.pay + ' ✅', ...changeText(b)].join('\n') : 'To pay when collecting'}${link ? '\nSee your bill: ' + link : ''}\nThank you! 🙏`;
 export const readyText = b => `Hello ${b.who} 👋\nYour clothes are ready 👕✨\nTotal: ${money(total(b))} ${b.pay ? '(already paid ✅)' : '💰'}\nPlease come and collect them. Thank you! 🙏\nFoldr`;
 // what was typed in "Find an order": part of a name, 4 or more numbers of a phone, or the whole order number
 export function find(bills, text) {

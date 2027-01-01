@@ -30,7 +30,8 @@
     <label for="bTel">Phone (optional) <small>10 numbers. Used for the ready message</small><input id="bTel" type="tel" inputmode="numeric" placeholder="9876543210" autocomplete="off"></label>
     <label for="bWho">Customer name<input id="bWho" maxlength="60" autocomplete="off"></label>
     <div class="when"><b id="bDueT">Ready on</b><div id="bDays" role="group" aria-labelledby="bDueT"></div><label for="bDue"><small>Or choose another day</small><input id="bDue" type="date"></label></div>
-    <label for="bPay">Payment<select id="bPay" data-pick><option value="">Pays when collecting<option value="Cash">Paid now, cash<option value="UPI">Paid now, UPI</select></label></div>
+    <label for="bPay">Payment<select id="bPay" data-pick><option value="">Pays when collecting<option value="Cash">Paid now, cash<option value="UPI">Paid now, UPI</select></label>
+    <div class="give" id="bGive" hidden></div></div>
    <p class="err" id="bErr" role="alert" hidden></p>
    <div class="foot"><button class="go" id="bSave">Next</button></div>
   </form>

@@ -43,6 +43,8 @@ test('an order from start to finish', async () => {
   A.equal((await step(1, 'ready', 'collected')).status, 409, 'unpaid cannot be collected');
   A.equal((await step(1, 'ready', 'collected', 'Cash')).status, 200); let x = await b(); A.deepEqual([x.st, x.pay, x.paidOn, x.done], ['collected', 'Cash', T, T]);
   A.equal((await step(1, 'collected', 'back')).status, 200); x = await b(); A.deepEqual([x.st, x.pay, x.paidOn, x.told], ['ready', undefined, undefined, undefined]);
+  const cash = async gave => (await go('POST', '/api/orders/1/step', { from: 'ready', to: 'collected', pay: 'Cash', gave })).status; A.equal(await cash('50'), 400, 'less than the bill');
+  A.equal(await cash('200'), 200); A.equal((await b()).gave, 20000); await step(1, 'collected', 'back'); A.equal((await b()).gave, undefined);
   // paid at the start: going back keeps that payment
   await step(2, 'received', 'ready'); A.equal((await step(2, 'ready', 'collected', 'Cash')).status, 409); await step(2, 'ready', 'collected'); await step(2, 'collected', 'back');
   A.equal((await ok('GET', '/api/state')).bills[1].pay, 'UPI');
